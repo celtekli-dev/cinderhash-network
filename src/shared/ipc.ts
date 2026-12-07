@@ -159,3 +159,26 @@ export const IPC = {
   statusEvent: "event:status",
   logEvent: "event:log",
 } as const;
+
+/** Log codes emitted by the engine. The UI localizes these; unknown codes are shown raw. */
+export const LOG_CODES = [
+  "ENGINE_STARTING",
+  "PROFILE_PROBING", // detail: profile id
+  "PROFILE_SELECTED", // detail: profile id
+  "PROXY_LISTENING", // detail: port
+  "SYSTEM_PROXY_SET",
+  "SYSTEM_PROXY_RESTORED",
+  "ENGINE_STOPPED",
+  "ENGINE_ERROR", // detail: EngineErrorCode
+  "STALE_STATE_RECOVERED",
+  "DNS_FALLBACK",
+  "DISCORD_RELAUNCHED",
+  "DISCORD_NOT_FOUND",
+  "DIAGNOSTICS_DONE",
+  "SETTINGS_SAVED",
+  "NETWORK_REPAIRED",
+] as const;
+export type LogCode = (typeof LOG_CODES)[number];
+
+/** Main window is frameless, fixed size. The renderer draws its own title bar. */
+export const WINDOW_SIZE = { width: 460, height: 760 } as const;

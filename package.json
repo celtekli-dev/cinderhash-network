@@ -22,6 +22,8 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@fontsource-variable/bricolage-grotesque": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
