@@ -13,7 +13,7 @@ export function ScreenFade({ screenKey, children }: { screenKey: string; childre
         initial={{ opacity: 0 }}
         animate={{ opacity: 1, transition: { duration: 0.14, ease: "easeOut" } }}
         exit={{ opacity: 0, transition: { duration: 0.08, ease: "easeIn" } }}
-        className="absolute inset-0 overflow-x-hidden overflow-y-auto [scrollbar-gutter:stable]"
+        className="absolute inset-0 [scrollbar-gutter:stable] overflow-x-hidden overflow-y-auto"
       >
         {children}
       </motion.div>

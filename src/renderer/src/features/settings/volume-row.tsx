@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
+import { InfoTip } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { formatInteger } from "@/lib/format";
 import { sound } from "@/lib/sound";
@@ -27,9 +28,12 @@ export function VolumeRow({ value, enabled, onCommit }: VolumeRowProps) {
 
   return (
     <div className="flex items-center gap-4 px-4 py-3">
-      <label htmlFor={id} className="w-24 shrink-0 text-[14px] font-medium">
-        {t.settings.volume}
-      </label>
+      <div className="flex w-28 shrink-0 items-center gap-0.5">
+        <label htmlFor={id} className="text-[14px] font-medium">
+          {t.settings.volume}
+        </label>
+        <InfoTip label={t.common.moreAbout(t.settings.volume)} content={t.settings.volumeHint} />
+      </div>
       <input
         id={id}
         type="range"

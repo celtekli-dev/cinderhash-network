@@ -7,8 +7,14 @@ export const en: Messages = {
 
   titleBar: {
     minimize: "Minimize",
+    minimizeHint: "Sends the window to the taskbar. Your connection stays on.",
     close: "Close",
+    closeHint:
+      "Quits the app completely. If you're connected, the connection ends and your network settings go back to normal.",
     closeToTray: "Hide to tray",
+    closeToTrayHint: "Hides the window. The app keeps running in the small icon next to the clock; you stay connected.",
+    tour: "Open the tour",
+    tourHint: "Shows the short introduction to the app from the start.",
   },
 
   nav: {
@@ -17,6 +23,13 @@ export const en: Messages = {
     diagnostics: "Test",
     settings: "Settings",
     about: "About",
+    hints: {
+      home: "Connect, disconnect and see what's happening.",
+      diagnostics: "Check which sites open.",
+      settings: "Choose how the app behaves.",
+      about: "Privacy promise, version and activity log.",
+    },
+    shortcut: (keys: string) => `Shortcut: ${keys}`,
   },
 
   state: {
@@ -33,6 +46,7 @@ export const en: Messages = {
     cancel: "Cancel",
     retry: "Try again",
     busy: "Wait…",
+    hint: "Tap to connect, tap again to disconnect. Dim coal: not connected. Glowing fire: connecting. Green ring: connected. Red sparks: something went wrong.",
   },
 
   home: {
@@ -47,10 +61,22 @@ export const en: Messages = {
     profileInUse: (profile: string) => `${profile} profile`,
     port: (port: string) => `port ${port}`,
     activeConnections: (count: string) => `${count} active connections`,
+    uptimeHint: "How long you've been connected.",
+    uploadHint:
+      "How much data you're sending per second right now. The number below is the total sent since you connected.",
+    downloadHint:
+      "How much data you're receiving per second right now. The number below is the total received since you connected.",
+    profileInUseHint:
+      "The method this connection uses. If you chose Automatic, this is the profile the app found working on your network.",
+    portHint:
+      "The door number the app listens on inside your computer. Nothing to do here; it helps when you describe a problem.",
+    activeConnectionsHint:
+      "How many connections are going through the app right now. It goes up with more open tabs and programs.",
   },
 
   profile: {
     label: "Profile",
+    hint: "A profile is the method used to get around the block. If you're unsure, leave it on Automatic; the app finds whichever works on your network.",
     recommended: "Recommended",
     names: {
       auto: "Automatic",
@@ -88,7 +114,11 @@ export const en: Messages = {
     runningHint: "This can take a few seconds.",
     columnSite: "Site",
     columnDirect: "Normal",
+    columnDirectHint:
+      'Does it open with your internet as it is, without this app? "Blocked" means the site is being blocked.',
     columnApp: "Through app",
+    columnAppHint:
+      "Does it open through this app? The ms (milliseconds) below is how quickly the site answered; smaller is faster.",
     reachable: "Opens",
     blocked: "Blocked",
     latency: (ms: string) => `${ms} ms`,
@@ -104,15 +134,33 @@ export const en: Messages = {
     groupConnection: "Connection",
     groupApp: "App",
     groupSound: "Sound",
-    groupHelp: "Troubleshooting",
+    groupHelp: "Help & troubleshooting",
     dnsLabel: "Encrypted DNS provider",
+    dnsHint:
+      "DNS is the internet's address book: it turns a name like \"discord.com\" into a number your computer can connect to. When it's encrypted, nobody on your network can see or change that lookup.",
     dnsDescription: "Site names are looked up with this provider, encrypted, so nobody on your network can see them.",
     dnsWhileConnected: "Changes made while connected apply after you reconnect.",
     dns: {
-      cloudflare: { name: "Cloudflare", note: "Fast, best for most people" },
-      google: { name: "Google", note: "Fast and stable" },
-      quad9: { name: "Quad9", note: "Blocks malicious sites" },
-      adguard: { name: "AdGuard", note: "Blocks ads and trackers" },
+      cloudflare: {
+        name: "Cloudflare",
+        note: "Fast, best for most people",
+        hint: "Fast and blocks no sites. Pick this one if you're unsure.",
+      },
+      google: {
+        name: "Google",
+        note: "Fast and stable",
+        hint: "Google's address book service. Fast and stable, blocks no sites.",
+      },
+      quad9: {
+        name: "Quad9",
+        note: "Blocks malicious sites",
+        hint: "Won't open known scam and virus sites. Everything else works as usual.",
+      },
+      adguard: {
+        name: "AdGuard",
+        note: "Blocks ads and trackers",
+        hint: "Blocks ads and code that follows you around. Ad spaces on some sites may look empty or broken.",
+      },
     },
     autoConnect: "Connect on launch",
     autoConnectHint: "Connects as soon as the app starts.",
@@ -123,8 +171,14 @@ export const en: Messages = {
     sound: "Sounds",
     soundHint: "Plays short sounds while connecting and when the connection changes.",
     volume: "Volume",
+    volumeHint:
+      "How loud the app's sounds are. Let go of the slider to hear a sample. Can't be changed while sounds are off.",
     language: "Language",
+    languageHint: "The language of menus and text. Changes as soon as you pick it.",
     saveFailed: "The setting couldn't be saved. Try again.",
+    tourTitle: "Tour",
+    tourDescription: "Shows step by step how to use the app again. Changes no settings.",
+    tourAction: "Replay the tour",
     repairTitle: "Repair network",
     repairDescription:
       "Restores your internet settings to how they were before this app. Use it if the internet doesn't work after closing the app.",
@@ -170,8 +224,12 @@ export const en: Messages = {
       "The activity log lives in memory only and disappears when the app closes.",
     ],
     logHeading: "Activity log",
+    logHint:
+      "A list of what the app did in this session. If something goes wrong, you'll see why here. The sites you visit are never written down.",
     logNote: "This session only. Cleared when you close the app.",
     logEmpty: "Nothing logged yet.",
+    levelsLabel: "Entry types",
+    replayTour: "Replay the tour",
     builtBy: "Built by Cinderhash",
     builtByLabel: "Open the Cinderhash GitHub page in your browser",
   },
@@ -181,6 +239,57 @@ export const en: Messages = {
     success: "Success",
     warn: "Warning",
     error: "Error",
+  },
+
+  levelHints: {
+    info: "A routine step. Nothing for you to do.",
+    success: "Something finished successfully.",
+    warn: "Worth noticing, but it doesn't stop the app.",
+    error: "Something failed. The line says why.",
+  },
+
+  tour: {
+    stepOf: (current: string, total: string) => `Step ${current} of ${total}`,
+    back: "Back",
+    next: "Next",
+    skip: "Skip",
+    finish: "Finish",
+    steps: {
+      welcome: {
+        title: "Welcome to Cinderhash Network",
+        body: "This app gets you to Discord and blocked sites in one tap. No account, no tracking; nothing but your settings is stored on this computer.",
+      },
+      core: {
+        title: "The connect button",
+        body: "Tap the core in the middle to connect, tap it again to disconnect. Dim coal means not connected, glowing fire means connecting, a green ring means connected and red sparks mean something went wrong.",
+      },
+      profile: {
+        title: "Profile",
+        body: "A profile is the method used to get around the block. Leave it on Automatic; the app finds whichever works on your network.",
+      },
+      discord: {
+        title: "Discord",
+        body: 'Once connected, this button reopens desktop Discord. If Discord stays on "Update failed", use discord.com/app in your browser; it works there.',
+      },
+      diagnostics: {
+        title: "Connection test",
+        body: "The Test screen tries well-known sites both with your normal connection and through the app. It shows what is blocked and what the app opens.",
+      },
+      handsFree: {
+        title: "Hands-free",
+        body: 'Turn on both "Connect on launch" and "Start with Windows", and the app starts and connects by itself when your computer turns on.',
+      },
+      troubleshooting: {
+        title: "If something goes wrong",
+        body: 'If the internet ever acts up, press "Repair network" to put your network settings back. "Uninstall app" undoes every change it made and removes itself.',
+      },
+      closing: {
+        title: "You're all set",
+        body: "Closing the window keeps the app running in the small icon next to the clock; click the icon to bring it back. Replay this tour any time from the ? button here, from Settings or from About.",
+        bodyNoTray:
+          "Closing the window quits the app and ends the connection. Replay this tour any time from the ? button here, from Settings or from About.",
+      },
+    },
   },
 
   errors: {
@@ -204,6 +313,7 @@ export const en: Messages = {
     actionFailed: "That didn't work. Try again.",
     errorCode: (code: string) => `Error code: ${code}`,
     fatal: "The app didn't start properly. Try closing and reopening it.",
+    moreAbout: (thing: string) => `More about ${thing}`,
   },
 
   logs: {

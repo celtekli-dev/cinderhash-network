@@ -10,8 +10,14 @@ export const tr = {
 
   titleBar: {
     minimize: "Küçült",
+    minimizeHint: "Pencereyi görev çubuğuna indirir. Bağlantın açık kalır.",
     close: "Kapat",
+    closeHint: "Uygulamayı tamamen kapatır. Bağlıysan bağlantı kesilir ve ağ ayarların eski haline döner.",
     closeToTray: "Tepsiye gizle",
+    closeToTrayHint:
+      "Pencereyi gizler. Uygulama saatin yanındaki küçük simgede çalışmaya devam eder; bağlantın kesilmez.",
+    tour: "Tanıtımı aç",
+    tourHint: "Uygulamanın kısa tanıtımını baştan gösterir.",
   },
 
   nav: {
@@ -20,6 +26,13 @@ export const tr = {
     diagnostics: "Test",
     settings: "Ayarlar",
     about: "Hakkında",
+    hints: {
+      home: "Bağlan, bağlantıyı kes ve ne olup bittiğini gör.",
+      diagnostics: "Hangi sitelerin açıldığını dene.",
+      settings: "Uygulamanın nasıl çalışacağını seç.",
+      about: "Gizlilik sözü, sürüm bilgisi ve etkinlik kaydı.",
+    },
+    shortcut: (keys: string) => `Kısayol: ${keys}`,
   },
 
   state: {
@@ -36,6 +49,7 @@ export const tr = {
     cancel: "Vazgeç",
     retry: "Tekrar dene",
     busy: "Bekle…",
+    hint: "Bağlanmak için dokun, kesmek için yeniden dokun. Sönük kor: bağlı değil. Kızaran ateş: bağlanıyor. Yeşil halka: bağlı. Kırmızı kıvılcım: bir sorun var.",
   },
 
   home: {
@@ -50,10 +64,20 @@ export const tr = {
     profileInUse: (profile: string) => `${profile} profil`,
     port: (port: string) => `port ${port}`,
     activeConnections: (count: string) => `${count} etkin bağlantı`,
+    uptimeHint: "Bağlandığından beri geçen süre.",
+    uploadHint: "Şu anda saniyede ne kadar veri gönderdiğin. Alttaki sayı, bağlandığından beri gönderilen toplam.",
+    downloadHint: "Şu anda saniyede ne kadar veri indirdiğin. Alttaki sayı, bağlandığından beri indirilen toplam.",
+    profileInUseHint:
+      "Bu bağlantıda kullanılan yöntem. Otomatik'i seçtiysen uygulamanın senin ağında çalışır bulduğu profil budur.",
+    portHint:
+      "Uygulamanın bilgisayarının içinde dinlediği kapı numarası. Senin bir şey yapman gerekmez; bir sorunu anlatırken işe yarar.",
+    activeConnectionsHint:
+      "Şu anda uygulamanın üzerinden geçen bağlantı sayısı. Açık sekme ve program arttıkça yükselir.",
   },
 
   profile: {
     label: "Profil",
+    hint: "Profil, engeli aşmak için kullanılan yöntemdir. Emin değilsen Otomatik'te bırak; ağında hangisi çalışıyorsa uygulama onu kendisi bulur.",
     recommended: "Önerilen",
     names: {
       auto: "Otomatik",
@@ -91,7 +115,11 @@ export const tr = {
     runningHint: "Bu birkaç saniye sürebilir.",
     columnSite: "Site",
     columnDirect: "Normal",
+    columnDirectHint:
+      'Bu uygulama olmadan, internetinin kendi haliyle açılıyor mu? "Açılmıyor" yazıyorsa o site engellenmiş demektir.',
     columnApp: "Uygulamayla",
+    columnAppHint:
+      "Bu uygulama üzerinden açılıyor mu? Alttaki ms (milisaniye), sitenin ne kadar çabuk cevap verdiğidir; sayı küçüldükçe daha hızlıdır.",
     reachable: "Açılıyor",
     blocked: "Açılmıyor",
     latency: (ms: string) => `${ms} ms`,
@@ -107,15 +135,33 @@ export const tr = {
     groupConnection: "Bağlantı",
     groupApp: "Uygulama",
     groupSound: "Ses",
-    groupHelp: "Sorun giderme",
+    groupHelp: "Yardım ve sorun giderme",
     dnsLabel: "Şifreli DNS sağlayıcısı",
+    dnsHint:
+      'DNS, internetin adres defteri gibidir: "discord.com" gibi bir adı bilgisayarının bağlanabileceği bir numaraya çevirir. Şifreli olunca bu soruyu ağındaki kimse göremez ve değiştiremez.',
     dnsDescription: "Site adları bu sağlayıcıya şifreli olarak sorulur; ağındaki kimse göremez.",
     dnsWhileConnected: "Bağlıyken yaptığın değişiklik, yeniden bağlandığında geçerli olur.",
     dns: {
-      cloudflare: { name: "Cloudflare", note: "Hızlı, çoğu kişi için en iyisi" },
-      google: { name: "Google", note: "Hızlı ve kararlı" },
-      quad9: { name: "Quad9", note: "Zararlı siteleri engeller" },
-      adguard: { name: "AdGuard", note: "Reklam ve izleyicileri engeller" },
+      cloudflare: {
+        name: "Cloudflare",
+        note: "Hızlı, çoğu kişi için en iyisi",
+        hint: "Hızlıdır ve hiçbir siteyi engellemez. Emin değilsen bunu seç.",
+      },
+      google: {
+        name: "Google",
+        note: "Hızlı ve kararlı",
+        hint: "Google'ın adres defteri hizmeti. Hızlı ve kararlıdır, hiçbir siteyi engellemez.",
+      },
+      quad9: {
+        name: "Quad9",
+        note: "Zararlı siteleri engeller",
+        hint: "Bilinen dolandırıcılık ve virüs sitelerini açmaz. Geri kalan her şey normal çalışır.",
+      },
+      adguard: {
+        name: "AdGuard",
+        note: "Reklam ve izleyicileri engeller",
+        hint: "Reklamları ve seni izleyen kodları engeller. Bazı sitelerde reklam alanları boş ya da bozuk görünebilir.",
+      },
     },
     autoConnect: "Açılınca otomatik bağlan",
     autoConnectHint: "Uygulama başlar başlamaz bağlanır.",
@@ -126,8 +172,14 @@ export const tr = {
     sound: "Sesler",
     soundHint: "Bağlanırken ve bağlantı değişince kısa sesler çalar.",
     volume: "Ses düzeyi",
+    volumeHint:
+      "Uygulama seslerinin ne kadar yüksek çalacağı. Kaydırıcıyı bırakınca örnek bir ses duyarsın. Sesler kapalıyken değiştirilemez.",
     language: "Dil",
+    languageHint: "Menülerin ve yazıların dili. Seçtiğin anda değişir.",
     saveFailed: "Ayar kaydedilemedi. Tekrar dene.",
+    tourTitle: "Tanıtım",
+    tourDescription: "Uygulamanın nasıl kullanıldığını adım adım yeniden gösterir. Hiçbir ayarı değiştirmez.",
+    tourAction: "Tanıtımı tekrar izle",
     repairTitle: "Ağı onar",
     repairDescription:
       "İnternet ayarlarını bu uygulamadan önceki haline döndürür. Uygulamayı kapattıktan sonra internet açılmıyorsa kullan.",
@@ -173,8 +225,12 @@ export const tr = {
       "Etkinlik kaydı sadece bellekte tutulur ve uygulama kapanınca silinir.",
     ],
     logHeading: "Etkinlik kaydı",
+    logHint:
+      "Uygulamanın bu oturumda yaptıklarının listesi. Bir şey ters giderse nedenini burada görürsün. Gezdiğin siteler yazılmaz.",
     logNote: "Yalnızca bu oturum. Uygulamayı kapatınca silinir.",
     logEmpty: "Henüz kayıt yok.",
+    levelsLabel: "Kayıt türleri",
+    replayTour: "Tanıtımı tekrar izle",
     builtBy: "Built by Cinderhash",
     builtByLabel: "Cinderhash GitHub sayfasını tarayıcıda aç",
   },
@@ -184,6 +240,57 @@ export const tr = {
     success: "Başarılı",
     warn: "Uyarı",
     error: "Hata",
+  },
+
+  levelHints: {
+    info: "Olağan bir adım. Bir şey yapman gerekmez.",
+    success: "Bir işlem başarıyla tamamlandı.",
+    warn: "Dikkat edilecek ama uygulamayı durdurmayan bir durum.",
+    error: "Bir şey başarısız oldu. Satırda nedeni yazar.",
+  },
+
+  tour: {
+    stepOf: (current: string, total: string) => `Adım ${current} / ${total}`,
+    back: "Geri",
+    next: "İleri",
+    skip: "Atla",
+    finish: "Bitir",
+    steps: {
+      welcome: {
+        title: "Cinderhash Network'e hoş geldin",
+        body: "Bu uygulama, Discord'a ve engellenen sitelere tek dokunuşla ulaşmanı sağlar. Hesap yok, takip yok; bu bilgisayarda ayarların dışında hiçbir şey saklanmaz.",
+      },
+      core: {
+        title: "Bağlanma düğmesi",
+        body: "Bağlanmak için ortadaki kora dokun, kesmek için yeniden dokun. Sönük kor bağlı değil, kızaran ateş bağlanıyor, yeşil halka bağlı, kırmızı kıvılcım ise bir sorun var demektir.",
+      },
+      profile: {
+        title: "Profil",
+        body: "Profil, engeli aşmak için kullanılan yöntemdir. Otomatik'te bırak; ağında hangisi çalışıyorsa uygulama onu kendisi bulur.",
+      },
+      discord: {
+        title: "Discord",
+        body: 'Bağlandıktan sonra bu düğme masaüstü Discord\'u yeniden açar. Discord "Update failed" ekranında kalırsa tarayıcıda discord.com/app adresini kullan; orada çalışır.',
+      },
+      diagnostics: {
+        title: "Bağlantı testi",
+        body: "Test ekranı bilinen siteleri hem normal bağlantınla hem de uygulamayla dener. Neyin engelli olduğunu ve uygulamanın neyi açtığını burada görürsün.",
+      },
+      handsFree: {
+        title: "Hiç uğraşmadan",
+        body: '"Açılınca otomatik bağlan" ile "Windows ile başlat"ı birlikte açarsan, bilgisayar açıldığında uygulama kendiliğinden başlar ve bağlanır.',
+      },
+      troubleshooting: {
+        title: "Bir sorun olursa",
+        body: 'İnternet bir gün tuhaf davranırsa "Ağı onar"a bas; ağ ayarların eski haline döner. "Uygulamayı kaldır" yaptığı her değişikliği geri alır ve kendini siler.',
+      },
+      closing: {
+        title: "Hazırsın",
+        body: "Pencereyi kapatınca uygulama saatin yanındaki küçük simgede çalışmaya devam eder; simgeye tıklayınca geri gelir. Bu tanıtımı buradaki ? düğmesinden, Ayarlar'dan ya da Hakkında'dan yeniden izleyebilirsin.",
+        bodyNoTray:
+          "Pencereyi kapatınca uygulama tamamen kapanır ve bağlantı kesilir. Bu tanıtımı buradaki ? düğmesinden, Ayarlar'dan ya da Hakkında'dan yeniden izleyebilirsin.",
+      },
+    },
   },
 
   errors: {
@@ -208,6 +315,7 @@ export const tr = {
     actionFailed: "İşlem tamamlanamadı. Tekrar dene.",
     errorCode: (code: string) => `Hata kodu: ${code}`,
     fatal: "Uygulama düzgün başlatılamadı. Kapatıp yeniden açmayı dene.",
+    moreAbout: (thing: string) => `${thing} hakkında bilgi`,
   },
 
   logs: {

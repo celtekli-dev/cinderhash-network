@@ -67,7 +67,11 @@ export function Button({
         className,
       )}
     >
-      {loading ? <Spinner size={size === "sm" ? 14 : 16} /> : Icon ? <Icon aria-hidden="true" size={size === "sm" ? 14 : 16} /> : null}
+      {loading ? (
+        <Spinner size={size === "sm" ? 14 : 16} />
+      ) : Icon ? (
+        <Icon aria-hidden="true" size={size === "sm" ? 14 : 16} />
+      ) : null}
       <span>{children}</span>
     </button>
   );

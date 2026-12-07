@@ -1,6 +1,8 @@
 import type { LogEntry } from "@shared/ipc";
 import { ArrowDown, ArrowUp, RotateCw } from "lucide-react";
+import { Fragment } from "react";
 import { Button } from "@/components/ui/button";
+import { HintText } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { CALL_FAILED, profileName } from "@/content/describe";
 import { useEngine } from "@/features/engine/engine-provider";
@@ -52,14 +54,16 @@ export function ConnectionPanel() {
       {view === "connected" && (
         <div className="flex w-full flex-col items-center gap-2">
           <p className="font-mono text-[22px] leading-none font-medium tracking-tight tabular-nums">
-            <span className="sr-only">{t.home.uptime}: </span>
-            {formatDuration(status.connectedAt ? now - status.connectedAt : 0)}
+            <HintText content={t.home.uptimeHint} underline={false}>
+              <span className="sr-only">{t.home.uptime}: </span>
+              {formatDuration(status.connectedAt ? now - status.connectedAt : 0)}
+            </HintText>
           </p>
           <dl className="grid w-full max-w-[340px] grid-cols-2 divide-x divide-line">
             <div className="flex flex-col items-center gap-0.5 px-3">
               <dt className="flex items-center gap-1 text-[12px] text-muted">
                 <ArrowUp aria-hidden="true" size={12} className="text-ember" />
-                {t.home.upload}
+                <HintText content={t.home.uploadHint}>{t.home.upload}</HintText>
               </dt>
               <dd className="font-mono text-[15px] tabular-nums">
                 {formatRate(rates.up, locale, t.units.bytes, t.units.perSecond)}
@@ -71,7 +75,7 @@ export function ConnectionPanel() {
             <div className="flex flex-col items-center gap-0.5 px-3">
               <dt className="flex items-center gap-1 text-[12px] text-muted">
                 <ArrowDown aria-hidden="true" size={12} className="text-mint" />
-                {t.home.download}
+                <HintText content={t.home.downloadHint}>{t.home.download}</HintText>
               </dt>
               <dd className="font-mono text-[15px] tabular-nums">
                 {formatRate(rates.down, locale, t.units.bytes, t.units.perSecond)}
@@ -83,12 +87,29 @@ export function ConnectionPanel() {
           </dl>
           <p className="text-[12px] text-muted">
             {[
-              status.activeProfile ? t.home.profileInUse(profileName(t, status.activeProfile)) : null,
-              status.port !== null ? t.home.port(String(status.port)) : null,
-              t.home.activeConnections(formatInteger(status.stats.activeConnections, locale)),
+              status.activeProfile
+                ? {
+                    key: "profile",
+                    text: t.home.profileInUse(profileName(t, status.activeProfile)),
+                    hint: t.home.profileInUseHint,
+                  }
+                : null,
+              status.port !== null
+                ? { key: "port", text: t.home.port(String(status.port)), hint: t.home.portHint }
+                : null,
+              {
+                key: "connections",
+                text: t.home.activeConnections(formatInteger(status.stats.activeConnections, locale)),
+                hint: t.home.activeConnectionsHint,
+              },
             ]
-              .filter(Boolean)
-              .join(" · ")}
+              .filter((item) => item !== null)
+              .map((item, i) => (
+                <Fragment key={item.key}>
+                  {i > 0 && " · "}
+                  <HintText content={item.hint}>{item.text}</HintText>
+                </Fragment>
+              ))}
           </p>
         </div>
       )}

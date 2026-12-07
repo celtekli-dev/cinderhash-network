@@ -1,6 +1,7 @@
 import type { ProfileId } from "@shared/ipc";
 import { useId, useState } from "react";
 import { Segmented, type SegmentOption } from "@/components/ui/segmented";
+import { InfoTip } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { useEngine } from "@/features/engine/engine-provider";
 import { useSettings } from "@/features/settings/settings-provider";
@@ -27,10 +28,13 @@ export function ProfilePicker() {
   const pendingChange = view === "connected" && profileAtConnect !== null && profileAtConnect !== settings.profile;
 
   return (
-    <section aria-labelledby={labelId} className="flex flex-col gap-2">
-      <h2 id={labelId} className="text-[13px] font-semibold text-bone">
-        {t.profile.label}
-      </h2>
+    <section aria-labelledby={labelId} data-tour="profile" className="flex flex-col gap-2">
+      <div className="flex items-center gap-1">
+        <h2 id={labelId} className="text-[13px] font-semibold text-bone">
+          {t.profile.label}
+        </h2>
+        <InfoTip label={t.common.moreAbout(t.profile.label)} content={t.profile.hint} />
+      </div>
       <Segmented
         options={options}
         value={settings.profile}

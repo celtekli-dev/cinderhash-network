@@ -1,14 +1,5 @@
 import type { AppInfo, ConnectionState, EngineStatus, ProfileId, TrafficStats } from "@shared/ipc";
-import {
-  createContext,
-  use,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CALL_FAILED } from "@/content/describe";
 import { useSettings } from "@/features/settings/settings-provider";
 import { api, attempt } from "@/lib/api";

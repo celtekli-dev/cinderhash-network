@@ -5,6 +5,7 @@ import { DiagnosticsScreen } from "@/features/diagnostics/diagnostics-screen";
 import { useEngine } from "@/features/engine/engine-provider";
 import { HomeScreen } from "@/features/home/home-screen";
 import { SettingsScreen } from "@/features/settings/settings-screen";
+import { TourProvider } from "@/features/tour/tour-provider";
 import { Ambient } from "./ambient";
 import { NavBar, SCREENS, type Screen } from "./nav-bar";
 import { TitleBar } from "./title-bar";
@@ -21,7 +22,7 @@ export function AppShell() {
   const { view } = useEngine();
   const Current = SCREEN_COMPONENTS[screen];
 
-  // Ctrl+1..4 jumps between screens.
+  // Ctrl+1..4 jumps between screens (not while a modal, e.g. the tour, is open).
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
@@ -37,15 +38,17 @@ export function AppShell() {
   }, []);
 
   return (
-    <div className="relative flex h-full flex-col overflow-hidden bg-coal">
-      <Ambient view={view} />
-      <TitleBar />
-      <main className="relative min-h-0 flex-1">
-        <ScreenFade screenKey={screen}>
-          <Current />
-        </ScreenFade>
-      </main>
-      <NavBar current={screen} onNavigate={setScreen} />
-    </div>
+    <TourProvider screen={screen} onNavigate={setScreen}>
+      <div className="relative flex h-full flex-col overflow-hidden bg-coal">
+        <Ambient view={view} />
+        <TitleBar />
+        <main className="relative min-h-0 flex-1">
+          <ScreenFade screenKey={screen}>
+            <Current />
+          </ScreenFade>
+        </main>
+        <NavBar current={screen} onNavigate={setScreen} />
+      </div>
+    </TourProvider>
   );
 }

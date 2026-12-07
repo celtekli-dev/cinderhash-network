@@ -74,7 +74,9 @@ export function Segmented<T extends string>({
               />
             )}
             <span className="relative z-10 truncate">{option.label}</span>
-            {option.marker && <span aria-hidden="true" className="relative z-10 ml-1 size-1.5 shrink-0 rounded-full bg-ember" />}
+            {option.marker && (
+              <span aria-hidden="true" className="relative z-10 ml-1 size-1.5 shrink-0 rounded-full bg-ember" />
+            )}
             {option.srHint && <span className="sr-only"> {option.srHint}</span>}
           </button>
         );

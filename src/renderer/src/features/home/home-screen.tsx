@@ -48,6 +48,7 @@ export function HomeScreen() {
           view={view}
           intensity={activityLevel(rates.up + rates.down)}
           label={coreLabel}
+          hint={t.core.hint}
           pressed={view === "connected" || view === "connecting"}
           // connect() stays in flight for the whole "connecting" phase; the core must
           // stay pressable then, because pressing it is how the user cancels.

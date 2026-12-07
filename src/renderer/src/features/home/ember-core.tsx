@@ -1,6 +1,7 @@
 import { Power } from "lucide-react";
 import { motion, useAnimate, useReducedMotion } from "motion/react";
 import { useEffect, useRef } from "react";
+import { Tooltip } from "@/components/ui/tooltip";
 import type { ViewState } from "@/features/engine/engine-provider";
 import { cx } from "@/lib/cx";
 import { EmberRenderer } from "./ember-renderer";
@@ -12,6 +13,8 @@ interface EmberCoreProps {
   /** 0..1 activity level from live throughput. */
   intensity: number;
   label: string;
+  /** What the core does and what its colours mean (tooltip). */
+  hint: string;
   pressed: boolean;
   /** Blocks activation without removing focus (aria-disabled). */
   inert: boolean;
@@ -30,6 +33,7 @@ export function EmberCore({
   view,
   intensity,
   label,
+  hint,
   pressed,
   inert,
   describedBy,
@@ -90,36 +94,57 @@ export function EmberCore({
     <div ref={scope} className="relative h-[220px] w-full shrink-0">
       <canvas ref={canvasRef} aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" />
       <div className="pointer-events-none absolute inset-0 grid place-items-center">
-        <motion.button
-          type="button"
-          onClick={() => {
-            if (!inert) onActivate();
-          }}
-          onPointerEnter={() => rendererRef.current?.setHover(true)}
-          onPointerLeave={() => rendererRef.current?.setHover(false)}
-          onFocus={() => rendererRef.current?.setHover(true)}
-          onBlur={() => rendererRef.current?.setHover(false)}
-          whileTap={inert ? undefined : { scale: 0.96 }}
-          aria-pressed={pressed}
-          aria-disabled={inert || undefined}
-          aria-describedby={describedBy}
-          style={{ width: CORE_RADIUS * 2, height: CORE_RADIUS * 2 }}
-          className={cx(
-            "pointer-events-auto flex flex-col items-center justify-center gap-1.5 rounded-full text-bone",
-            "focus-visible:outline-offset-[6px]",
-            inert ? "cursor-progress" : "cursor-pointer",
+        <Tooltip content={hint} describedBy={describedBy}>
+          {(tip) => (
+            <motion.button
+              type="button"
+              data-tour="core"
+              onClick={() => {
+                if (!inert) onActivate();
+              }}
+              onPointerEnter={(event) => {
+                rendererRef.current?.setHover(true);
+                tip.onPointerEnter(event);
+              }}
+              onPointerLeave={() => {
+                rendererRef.current?.setHover(false);
+                tip.onPointerLeave();
+              }}
+              onPointerDown={tip.onPointerDown}
+              onFocus={(event) => {
+                rendererRef.current?.setHover(true);
+                tip.onFocus(event);
+              }}
+              onBlur={() => {
+                rendererRef.current?.setHover(false);
+                tip.onBlur();
+              }}
+              whileTap={inert ? undefined : { scale: 0.96 }}
+              aria-pressed={pressed}
+              aria-disabled={inert || undefined}
+              aria-describedby={tip["aria-describedby"]}
+              style={{ width: CORE_RADIUS * 2, height: CORE_RADIUS * 2 }}
+              className={cx(
+                "pointer-events-auto flex flex-col items-center justify-center gap-1.5 rounded-full text-bone",
+                "focus-visible:outline-offset-[6px]",
+                inert ? "cursor-progress" : "cursor-pointer",
+              )}
+            >
+              <Power
+                aria-hidden="true"
+                size={30}
+                strokeWidth={2.25}
+                className={cx(
+                  calm ? "text-mint" : hot ? "text-bone" : "text-ember",
+                  "drop-shadow-[0_1px_2px_rgb(0_0_0/0.5)]",
+                )}
+              />
+              <span className="max-w-[118px] text-center text-[14px] leading-tight font-semibold [text-shadow:0_1px_2px_rgb(0_0_0/0.55)]">
+                {label}
+              </span>
+            </motion.button>
           )}
-        >
-          <Power
-            aria-hidden="true"
-            size={30}
-            strokeWidth={2.25}
-            className={cx(calm ? "text-mint" : hot ? "text-bone" : "text-ember", "drop-shadow-[0_1px_2px_rgb(0_0_0/0.5)]")}
-          />
-          <span className="max-w-[118px] text-center text-[14px] leading-tight font-semibold [text-shadow:0_1px_2px_rgb(0_0_0/0.55)]">
-            {label}
-          </span>
-        </motion.button>
+        </Tooltip>
       </div>
     </div>
   );

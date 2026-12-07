@@ -1,6 +1,7 @@
 import type { DiagnosticResult } from "@shared/ipc";
 import { Activity, Check, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { HintText } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { cx } from "@/lib/cx";
 import { formatClock, formatInteger } from "@/lib/format";
@@ -43,10 +44,11 @@ function ResultsTable({ results }: { results: readonly DiagnosticResult[] }) {
             {t.diagnostics.columnSite}
           </th>
           <th scope="col" className="pb-2 font-medium">
-            {t.diagnostics.columnDirect}
+            {/* The header text itself carries the explanation, so the column name stays clean for screen readers. */}
+            <HintText content={t.diagnostics.columnDirectHint}>{t.diagnostics.columnDirect}</HintText>
           </th>
           <th scope="col" className="pb-2 font-medium">
-            {t.diagnostics.columnApp}
+            <HintText content={t.diagnostics.columnAppHint}>{t.diagnostics.columnApp}</HintText>
           </th>
         </tr>
       </thead>
@@ -93,23 +95,18 @@ export function DiagnosticsScreen() {
   const { phase, results, ranAt, run } = useDiagnostics();
 
   const okCount = results.filter((r) => r.viaEngine).length;
-  const summaryTone =
-    okCount === results.length ? "text-mint" : okCount === 0 ? "text-danger" : "text-bone";
+  const summaryTone = okCount === results.length ? "text-mint" : okCount === 0 ? "text-danger" : "text-bone";
 
   return (
     <div className="flex flex-col gap-5 px-6 pt-3 pb-6">
-      <header className="flex flex-col gap-1.5">
+      <header data-tour="diagnostics-intro" className="flex flex-col gap-1.5">
         <h1 className="text-[22px] leading-tight font-semibold tracking-[-0.01em]">{t.diagnostics.heading}</h1>
         <p className="text-[13px] text-muted">{t.diagnostics.intro}</p>
       </header>
 
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <div data-tour="diagnostics-run" className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Button variant="primary" icon={Activity} loading={phase === "running"} onClick={() => void run()}>
-          {phase === "running"
-            ? t.diagnostics.running
-            : phase === "idle"
-              ? t.diagnostics.run
-              : t.diagnostics.rerun}
+          {phase === "running" ? t.diagnostics.running : phase === "idle" ? t.diagnostics.run : t.diagnostics.rerun}
         </Button>
         {ranAt !== null && phase !== "running" && (
           <p className="text-[12px] text-muted">{t.diagnostics.lastRun(formatClock(ranAt, locale))}</p>

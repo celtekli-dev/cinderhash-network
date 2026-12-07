@@ -8,6 +8,10 @@
  *   __cinderhashMock.rejectNext("runDiagnostics")   // next call of that method rejects
  *   __cinderhashMock.setDiscordInstalled(false)
  *   __cinderhashMock.setDistribution("portable")
+ *   __cinderhashMock.resetSettings()                // back to defaults (first-run tour shows again after reload)
+ *
+ * Settings survive a page reload (sessionStorage), like the real settings file
+ * survives a restart, so first-run behaviour can be checked end to end.
  */
 import {
   DEFAULT_SETTINGS,
@@ -40,8 +44,31 @@ const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve,
 /** Rough round trip of a real ipcRenderer.invoke call. */
 const IPC_LATENCY_MS = 8;
 
+const SETTINGS_KEY = "cinderhash-mock-settings";
+
+function loadStoredSettings(): Settings {
+  try {
+    const raw = sessionStorage.getItem(SETTINGS_KEY);
+    if (!raw) return { ...DEFAULT_SETTINGS };
+    const parsed: unknown = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null
+      ? { ...DEFAULT_SETTINGS, ...(parsed as Partial<Settings>) }
+      : { ...DEFAULT_SETTINGS };
+  } catch {
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+function storeSettings(settings: Settings): void {
+  try {
+    sessionStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Storage may be unavailable; the mock then just forgets on reload.
+  }
+}
+
 export function installDevMock(): void {
-  let settings: Settings = { ...DEFAULT_SETTINGS };
+  let settings: Settings = loadStoredSettings();
   let status: EngineStatus = {
     state: "idle",
     activeProfile: null,
@@ -66,7 +93,8 @@ export function installDevMock(): void {
   };
 
   const log = (level: LogLevel, code: string, detail?: string) => {
-    const entry: LogEntry = detail === undefined ? { time: Date.now(), level, code } : { time: Date.now(), level, code, detail };
+    const entry: LogEntry =
+      detail === undefined ? { time: Date.now(), level, code } : { time: Date.now(), level, code, detail };
     logs.push(entry);
     if (logs.length > 300) logs.shift();
     for (const listener of logListeners) listener({ ...entry });
@@ -167,6 +195,7 @@ export function installDevMock(): void {
       maybeReject("updateSettings");
       await delay(80);
       settings = { ...settings, ...patch };
+      storeSettings(settings);
       log("info", "SETTINGS_SAVED");
       return { ...settings };
     },
@@ -265,6 +294,10 @@ export function installDevMock(): void {
     },
     setDistribution(value: AppInfo["distribution"]) {
       appInfo.distribution = value;
+    },
+    resetSettings() {
+      settings = { ...DEFAULT_SETTINGS };
+      storeSettings(settings);
     },
   };
 

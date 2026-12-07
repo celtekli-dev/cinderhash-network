@@ -4,11 +4,7 @@ import { useRef, type KeyboardEvent } from "react";
  * WAI-ARIA radio group keyboard model: a single tab stop on the checked
  * item; arrow keys move focus and select; Home/End jump to the ends.
  */
-export function useRovingRadio<T extends string>(
-  values: readonly T[],
-  value: T,
-  onChange: (value: T) => void,
-) {
+export function useRovingRadio<T extends string>(values: readonly T[], value: T, onChange: (value: T) => void) {
   const refs = useRef<Array<HTMLElement | null>>([]);
   const selectedIndex = Math.max(0, values.indexOf(value));
 

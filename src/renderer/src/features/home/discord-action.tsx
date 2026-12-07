@@ -35,7 +35,11 @@ export function DiscordAction() {
   };
 
   return (
-    <section aria-label={t.discord.title} className="flex flex-col gap-2 rounded-2xl border border-line/70 p-3.5">
+    <section
+      aria-label={t.discord.title}
+      data-tour="discord"
+      className="flex flex-col gap-2 rounded-2xl border border-line/70 p-3.5"
+    >
       <div className="flex items-center gap-3">
         <Button
           icon={RefreshCw}

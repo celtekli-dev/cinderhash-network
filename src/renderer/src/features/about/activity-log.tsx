@@ -1,5 +1,6 @@
 import type { LogLevel } from "@shared/ipc";
 import { useEffect, useId, useRef } from "react";
+import { HintText, InfoTip } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { describeLog } from "@/content/describe";
 import { useLogs } from "@/features/logs/logs-provider";
@@ -12,6 +13,8 @@ const levelDot: Record<LogLevel, string> = {
   warn: "bg-ember",
   error: "bg-danger",
 };
+
+const LEVELS: readonly LogLevel[] = ["info", "success", "warn", "error"];
 
 export function ActivityLog() {
   const { t, locale } = useI18n();
@@ -28,12 +31,24 @@ export function ActivityLog() {
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <div className="flex items-baseline justify-between gap-3 px-1">
-        <h2 id={headingId} className="text-[15px] font-semibold">
-          {t.about.logHeading}
-        </h2>
+      <div className="flex items-center justify-between gap-3 px-1">
+        <div className="flex items-center gap-1">
+          <h2 id={headingId} className="text-[15px] font-semibold">
+            {t.about.logHeading}
+          </h2>
+          <InfoTip label={t.common.moreAbout(t.about.logHeading)} content={t.about.logHint} />
+        </div>
         <p className="text-[11.5px] text-muted">{t.about.logNote}</p>
       </div>
+      {/* Legend for the coloured dots; each entry explains its level. */}
+      <ul aria-label={t.about.levelsLabel} className="flex flex-wrap items-center gap-x-3.5 gap-y-1 px-1">
+        {LEVELS.map((level) => (
+          <li key={level} className="flex items-center gap-1.5 text-[11.5px] text-muted">
+            <span aria-hidden="true" className={cx("size-1.5 rounded-full", levelDot[level])} />
+            <HintText content={t.levelHints[level]}>{t.levels[level]}</HintText>
+          </li>
+        ))}
+      </ul>
       {logs.length === 0 ? (
         <p className="rounded-2xl bg-ash px-4 py-6 text-center text-[13px] text-muted">{t.about.logEmpty}</p>
       ) : (
@@ -52,7 +67,10 @@ export function ActivityLog() {
               key={`${entry.time}-${entry.code}-${index}`}
               className="grid grid-cols-[auto_auto_1fr] items-baseline gap-x-2.5 px-3.5 py-1 text-[12.5px]"
             >
-              <time dateTime={new Date(entry.time).toISOString()} className="font-mono text-[11px] text-muted tabular-nums">
+              <time
+                dateTime={new Date(entry.time).toISOString()}
+                className="font-mono text-[11px] text-muted tabular-nums"
+              >
                 {formatClock(entry.time, locale)}
               </time>
               <span

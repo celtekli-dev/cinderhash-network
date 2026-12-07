@@ -18,13 +18,15 @@ interface ToggleRowProps {
   hint: string;
   checked: boolean;
   onChange: (checked: boolean) => void;
+  /** Spotlight name for the first-run tour. */
+  tourId?: string;
 }
 
-export function ToggleRow({ label, hint, checked, onChange }: ToggleRowProps) {
+export function ToggleRow({ label, hint, checked, onChange, tourId }: ToggleRowProps) {
   const labelId = useId();
   const hintId = useId();
   return (
-    <div className="flex items-center gap-4 px-4 py-3">
+    <div data-tour={tourId} className="flex items-center gap-4 px-4 py-3">
       <div className="min-w-0 flex-1">
         {/* Clicking the text toggles too, like a native label. */}
         <p id={labelId} className="cursor-pointer text-[14px] font-medium" onClick={() => onChange(!checked)}>
@@ -39,7 +41,12 @@ export function ToggleRow({ label, hint, checked, onChange }: ToggleRowProps) {
   );
 }
 
-export function RowText({ title, description, titleId, descriptionId }: {
+export function RowText({
+  title,
+  description,
+  titleId,
+  descriptionId,
+}: {
   title: string;
   description: string;
   titleId?: string;

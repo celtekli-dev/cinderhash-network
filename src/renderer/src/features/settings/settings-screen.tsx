@@ -1,11 +1,13 @@
 import type { Settings } from "@shared/ipc";
-import { Trash, Wrench, X } from "lucide-react";
+import { CirclePlay, Trash, Wrench, X } from "lucide-react";
 import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Segmented } from "@/components/ui/segmented";
+import { InfoTip } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { describeError } from "@/content/describe";
 import { useEngine } from "@/features/engine/engine-provider";
+import { useTour } from "@/features/tour/tour-provider";
 import { api } from "@/lib/api";
 import { sound } from "@/lib/sound";
 import { useAsyncAction } from "@/lib/use-async-action";
@@ -21,10 +23,13 @@ export function SettingsScreen() {
   const { t } = useI18n();
   const { settings, update, saveFailed, dismissSaveError } = useSettings();
   const { view, appInfo } = useEngine();
+  const { start } = useTour();
   const [uninstallOpen, setUninstallOpen] = useState(false);
   const [repair, setRepair] = useState<RepairOutcome | null>(null);
   const repairAction = useAsyncAction(() => api().repairNetwork());
   const languageId = useId();
+  const tourTitleId = useId();
+  const tourDescId = useId();
   const repairTitleId = useId();
   const repairDescId = useId();
   const uninstallTitleId = useId();
@@ -78,6 +83,7 @@ export function SettingsScreen() {
           hint={t.settings.autoConnectHint}
           checked={settings.autoConnect}
           onChange={(v) => set("autoConnect", v)}
+          tourId="auto-connect"
         />
       </SettingsGroup>
 
@@ -87,6 +93,7 @@ export function SettingsScreen() {
           hint={t.settings.launchAtStartupHint}
           checked={settings.launchAtStartup}
           onChange={(v) => set("launchAtStartup", v)}
+          tourId="launch-at-startup"
         />
         <ToggleRow
           label={t.settings.minimizeToTray}
@@ -95,9 +102,12 @@ export function SettingsScreen() {
           onChange={(v) => set("minimizeToTray", v)}
         />
         <div className="flex items-center gap-4 px-4 py-3">
-          <p id={languageId} className="w-24 shrink-0 text-[14px] font-medium">
-            {t.settings.language}
-          </p>
+          <div className="flex w-28 shrink-0 items-center gap-0.5">
+            <p id={languageId} className="text-[14px] font-medium">
+              {t.settings.language}
+            </p>
+            <InfoTip label={t.common.moreAbout(t.settings.language)} content={t.settings.languageHint} />
+          </div>
           <Segmented
             className="flex-1"
             labelledBy={languageId}
@@ -130,6 +140,25 @@ export function SettingsScreen() {
       <SettingsGroup title={t.settings.groupHelp}>
         <div className="flex flex-col gap-3 px-4 py-3.5">
           <RowText
+            title={t.settings.tourTitle}
+            description={t.settings.tourDescription}
+            titleId={tourTitleId}
+            descriptionId={tourDescId}
+          />
+          <div>
+            <Button
+              icon={CirclePlay}
+              aria-haspopup="dialog"
+              aria-describedby={tourDescId}
+              data-tour-trigger="settings"
+              onClick={() => start("settings")}
+            >
+              {t.settings.tourAction}
+            </Button>
+          </div>
+        </div>
+        <div data-tour="repair" className="flex flex-col gap-3 px-4 py-3.5">
+          <RowText
             title={t.settings.repairTitle}
             description={t.settings.repairDescription}
             titleId={repairTitleId}
@@ -150,7 +179,7 @@ export function SettingsScreen() {
             </p>
           </div>
         </div>
-        <div className="flex flex-col gap-3 px-4 py-3.5">
+        <div data-tour="uninstall" className="flex flex-col gap-3 px-4 py-3.5">
           <RowText
             title={t.settings.uninstallTitle}
             description={t.settings.uninstallDescription}
