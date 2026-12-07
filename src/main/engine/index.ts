@@ -1,0 +1,11 @@
+export { Engine, type EngineConfig, type EngineOptions, type ManagedResolver } from "./engine";
+export { LogBook } from "./log-book";
+export { DohResolver, DOH_PROVIDERS } from "./doh-resolver";
+export { ProxyServer, DEFAULT_PROXY_PORT } from "./proxy-server";
+export { probeTls } from "./tls-probe";
+export { selectProfile } from "./profile-prober";
+export { runDiagnostics, DIAGNOSTIC_TARGETS } from "./diagnostics";
+export { SystemProxyController, JsonFileStateStore, type ProxyBackend } from "./system-proxy";
+export { WindowsProxyBackend } from "./windows-proxy-backend";
+export { pacUrl, buildPacScript, isOwnPacUrl } from "./pac";
+export { BYPASS_PROFILES, type BypassProfile } from "./types";

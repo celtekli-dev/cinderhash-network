@@ -1,0 +1,274 @@
+/**
+ * DEV-ONLY stand-in for the preload bridge, so the renderer can run in a
+ * normal browser (`vite` without Electron). It is imported dynamically from
+ * main.tsx behind `import.meta.env.DEV`, so production builds drop it.
+ *
+ * Console helpers (browser devtools):
+ *   __cinderhashMock.failNextConnect("NO_WORKING_PROFILE")
+ *   __cinderhashMock.rejectNext("runDiagnostics")   // next call of that method rejects
+ *   __cinderhashMock.setDiscordInstalled(false)
+ *   __cinderhashMock.setDistribution("portable")
+ */
+import {
+  DEFAULT_SETTINGS,
+  type ActionResult,
+  type AppInfo,
+  type CinderhashApi,
+  type DiagnosticResult,
+  type EngineErrorCode,
+  type EngineStatus,
+  type LogEntry,
+  type LogLevel,
+  type ProfileId,
+  type Settings,
+  type TrafficStats,
+} from "@shared/ipc";
+
+type ConcreteProfile = Exclude<ProfileId, "auto">;
+type MethodName = keyof CinderhashApi;
+
+const MOCK_PORT = 8881;
+
+const zeroStats = (): TrafficStats => ({
+  totalConnections: 0,
+  activeConnections: 0,
+  bytesUp: 0,
+  bytesDown: 0,
+});
+
+const delay = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+/** Rough round trip of a real ipcRenderer.invoke call. */
+const IPC_LATENCY_MS = 8;
+
+export function installDevMock(): void {
+  let settings: Settings = { ...DEFAULT_SETTINGS };
+  let status: EngineStatus = {
+    state: "idle",
+    activeProfile: null,
+    port: null,
+    connectedAt: null,
+    stats: zeroStats(),
+    errorCode: null,
+  };
+  const appInfo: AppInfo = { version: "1.0.0-dev", distribution: "dev", discordInstalled: true };
+  const logs: LogEntry[] = [];
+  const statusListeners = new Set<(s: EngineStatus) => void>();
+  const logListeners = new Set<(e: LogEntry) => void>();
+  const rejectQueue = new Set<MethodName>();
+  let failNextCode: EngineErrorCode | null = null;
+  let attemptToken = 0;
+  let trafficTimer: ReturnType<typeof setInterval> | undefined;
+  let tick = 0;
+
+  const emitStatus = (patch: Partial<EngineStatus>) => {
+    status = { ...status, ...patch, stats: { ...(patch.stats ?? status.stats) } };
+    for (const listener of statusListeners) listener(structuredClone(status));
+  };
+
+  const log = (level: LogLevel, code: string, detail?: string) => {
+    const entry: LogEntry = detail === undefined ? { time: Date.now(), level, code } : { time: Date.now(), level, code, detail };
+    logs.push(entry);
+    if (logs.length > 300) logs.shift();
+    for (const listener of logListeners) listener({ ...entry });
+  };
+
+  const maybeReject = (method: MethodName) => {
+    if (rejectQueue.delete(method)) {
+      throw new Error(`[mock] simulated failure of ${method}()`);
+    }
+  };
+
+  const stopTraffic = () => {
+    if (trafficTimer !== undefined) clearInterval(trafficTimer);
+    trafficTimer = undefined;
+  };
+
+  const startTraffic = () => {
+    stopTraffic();
+    tick = 0;
+    trafficTimer = setInterval(() => {
+      tick += 1;
+      // Mostly calm browsing, with a download burst every ~12 s.
+      const burst = tick % 12 < 3 ? 1.5e6 + Math.random() * 2.5e6 : 0;
+      const down = 18e3 + Math.random() * 90e3 + burst;
+      const up = 4e3 + Math.random() * 16e3 + burst * 0.04;
+      const stats = status.stats;
+      emitStatus({
+        stats: {
+          bytesDown: stats.bytesDown + Math.round(down),
+          bytesUp: stats.bytesUp + Math.round(up),
+          totalConnections: stats.totalConnections + Math.round(Math.random() * 3),
+          activeConnections: 4 + Math.round(Math.random() * 10),
+        },
+      });
+    }, 1000);
+  };
+
+  const mock: CinderhashApi = {
+    async getStatus() {
+      await delay(IPC_LATENCY_MS);
+      maybeReject("getStatus");
+      return structuredClone(status);
+    },
+
+    async connect(): Promise<ActionResult> {
+      maybeReject("connect");
+      if (status.state === "connected" || status.state === "connecting") return { ok: true };
+      const token = ++attemptToken;
+      emitStatus({ state: "connecting", errorCode: null, stats: zeroStats() });
+      log("info", "ENGINE_STARTING");
+      await delay(500);
+
+      const order: ConcreteProfile[] = settings.profile === "auto" ? ["light", "balanced"] : [settings.profile];
+      for (const profile of order) {
+        if (token !== attemptToken) return { ok: false, errorCode: "CANCELLED" };
+        log("info", "PROFILE_PROBING", profile);
+        await delay(1100);
+      }
+      if (token !== attemptToken) return { ok: false, errorCode: "CANCELLED" };
+
+      if (failNextCode) {
+        const code = failNextCode;
+        failNextCode = null;
+        log("error", "ENGINE_ERROR", code);
+        emitStatus({ state: "error", errorCode: code, activeProfile: null, port: null, connectedAt: null });
+        return { ok: false, errorCode: code };
+      }
+
+      const chosen = order[order.length - 1] ?? "balanced";
+      log("success", "PROFILE_SELECTED", chosen);
+      log("info", "PROXY_LISTENING", String(MOCK_PORT));
+      log("success", "SYSTEM_PROXY_SET");
+      emitStatus({ state: "connected", activeProfile: chosen, port: MOCK_PORT, connectedAt: Date.now() });
+      startTraffic();
+      return { ok: true };
+    },
+
+    async disconnect(): Promise<ActionResult> {
+      maybeReject("disconnect");
+      attemptToken += 1;
+      stopTraffic();
+      if (status.state === "idle") return { ok: true };
+      emitStatus({ state: "disconnecting" });
+      await delay(700);
+      log("info", "SYSTEM_PROXY_RESTORED");
+      log("info", "ENGINE_STOPPED");
+      emitStatus({ state: "idle", activeProfile: null, port: null, connectedAt: null, errorCode: null });
+      return { ok: true };
+    },
+
+    async getSettings() {
+      await delay(IPC_LATENCY_MS);
+      maybeReject("getSettings");
+      return { ...settings };
+    },
+
+    async updateSettings(patch) {
+      maybeReject("updateSettings");
+      await delay(80);
+      settings = { ...settings, ...patch };
+      log("info", "SETTINGS_SAVED");
+      return { ...settings };
+    },
+
+    async runDiagnostics(): Promise<DiagnosticResult[]> {
+      maybeReject("runDiagnostics");
+      await delay(2600);
+      maybeReject("runDiagnostics");
+      log("info", "DIAGNOSTICS_DONE");
+      const rows: Array<[string, string, string, boolean, boolean, number | null]> = [
+        ["discord", "Discord", "discord.com", false, true, 142],
+        ["discord-gateway", "Discord gateway", "gateway.discord.gg", false, true, 97],
+        ["discord-cdn", "Discord media", "cdn.discordapp.com", false, true, 121],
+        ["roblox", "Roblox", "www.roblox.com", false, true, 188],
+        ["wattpad", "Wattpad", "www.wattpad.com", false, false, null],
+        ["wikipedia", "Wikipedia", "tr.wikipedia.org", true, true, 64],
+      ];
+      return rows.map(([id, label, host, direct, viaEngine, latencyMs]) => ({
+        target: { id, label, host },
+        direct,
+        viaEngine,
+        latencyMs,
+      }));
+    },
+
+    async launchDiscord(): Promise<ActionResult> {
+      maybeReject("launchDiscord");
+      await delay(1200);
+      if (!appInfo.discordInstalled) {
+        log("warn", "DISCORD_NOT_FOUND");
+        return { ok: false, errorCode: "DISCORD_NOT_FOUND" };
+      }
+      if (status.state !== "connected") return { ok: false, errorCode: "NOT_CONNECTED" };
+      log("success", "DISCORD_RELAUNCHED");
+      return { ok: true };
+    },
+
+    async repairNetwork(): Promise<ActionResult> {
+      maybeReject("repairNetwork");
+      await delay(1300);
+      log("success", "NETWORK_REPAIRED");
+      return { ok: true };
+    },
+
+    async uninstall(): Promise<ActionResult> {
+      maybeReject("uninstall");
+      await delay(1500);
+      console.info("[mock] uninstall(): the real app would clean up and quit now.");
+      return { ok: true };
+    },
+
+    async getAppInfo() {
+      await delay(IPC_LATENCY_MS);
+      maybeReject("getAppInfo");
+      return { ...appInfo };
+    },
+
+    async getLogs() {
+      await delay(IPC_LATENCY_MS);
+      maybeReject("getLogs");
+      return logs.map((entry) => ({ ...entry }));
+    },
+
+    minimizeWindow() {
+      console.info("[mock] minimizeWindow()");
+    },
+
+    closeWindow() {
+      console.info("[mock] closeWindow()");
+    },
+
+    openExternal(url) {
+      console.info("[mock] openExternal()", url);
+    },
+
+    onStatus(listener) {
+      statusListeners.add(listener);
+      return () => statusListeners.delete(listener);
+    },
+
+    onLog(listener) {
+      logListeners.add(listener);
+      return () => logListeners.delete(listener);
+    },
+  };
+
+  const controls = {
+    failNextConnect(code: EngineErrorCode = "NO_WORKING_PROFILE") {
+      failNextCode = code;
+    },
+    rejectNext(method: MethodName) {
+      rejectQueue.add(method);
+    },
+    setDiscordInstalled(value: boolean) {
+      appInfo.discordInstalled = value;
+    },
+    setDistribution(value: AppInfo["distribution"]) {
+      appInfo.distribution = value;
+    },
+  };
+
+  log("info", "STALE_STATE_RECOVERED");
+  Object.assign(window, { cinderhash: mock, __cinderhashMock: controls });
+  console.info("[cinderhash] DEV mock API installed. Helpers: window.__cinderhashMock");
+}

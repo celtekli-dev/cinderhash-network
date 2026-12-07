@@ -1,0 +1,16 @@
+/* TEAM */
+Built by: Cinderhash
+Site: https://github.com/cinderhash
+Location: Türkiye
+
+/* APP */
+Name: Cinderhash Network
+Purpose: One-click, driverless unblocking with a local proxy and encrypted DNS. No accounts, no telemetry.
+
+/* TECH */
+Shell: Electron
+Interface: React, TypeScript, Tailwind CSS, Motion
+Fonts: Bricolage Grotesque, JetBrains Mono (SIL OFL 1.1)
+Icons: Lucide (ISC)
+Sounds and icon: made in code for this project
+Standards: HTML, CSS, WAI-ARIA

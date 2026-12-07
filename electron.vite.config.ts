@@ -11,6 +11,8 @@ export default defineConfig({
   },
   preload: {
     resolve: { alias: { "@shared": shared } },
+    // Sandboxed preload scripts cannot be ES modules: emit a single CommonJS file (out/preload/index.cjs).
+    build: { rolldownOptions: { output: { format: "cjs" } } },
   },
   renderer: {
     resolve: {

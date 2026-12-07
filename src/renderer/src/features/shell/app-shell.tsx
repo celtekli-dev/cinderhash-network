@@ -1,0 +1,51 @@
+import { useEffect, useState, type ComponentType } from "react";
+import { ScreenFade } from "@/components/motion/screen-fade";
+import { AboutScreen } from "@/features/about/about-screen";
+import { DiagnosticsScreen } from "@/features/diagnostics/diagnostics-screen";
+import { useEngine } from "@/features/engine/engine-provider";
+import { HomeScreen } from "@/features/home/home-screen";
+import { SettingsScreen } from "@/features/settings/settings-screen";
+import { Ambient } from "./ambient";
+import { NavBar, SCREENS, type Screen } from "./nav-bar";
+import { TitleBar } from "./title-bar";
+
+const SCREEN_COMPONENTS: Record<Screen, ComponentType> = {
+  home: HomeScreen,
+  diagnostics: DiagnosticsScreen,
+  settings: SettingsScreen,
+  about: AboutScreen,
+};
+
+export function AppShell() {
+  const [screen, setScreen] = useState<Screen>("home");
+  const { view } = useEngine();
+  const Current = SCREEN_COMPONENTS[screen];
+
+  // Ctrl+1..4 jumps between screens.
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (!event.ctrlKey || event.altKey || event.metaKey || event.shiftKey) return;
+      const index = Number(event.key) - 1;
+      const target = SCREENS[index];
+      if (target && !document.querySelector("dialog[open]")) {
+        event.preventDefault();
+        setScreen(target);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="relative flex h-full flex-col overflow-hidden bg-coal">
+      <Ambient view={view} />
+      <TitleBar />
+      <main className="relative min-h-0 flex-1">
+        <ScreenFade screenKey={screen}>
+          <Current />
+        </ScreenFade>
+      </main>
+      <NavBar current={screen} onNavigate={setScreen} />
+    </div>
+  );
+}

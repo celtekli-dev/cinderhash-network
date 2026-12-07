@@ -16,6 +16,7 @@
     "lint": "eslint .",
     "format": "prettier --write .",
     "test": "vitest run",
+    "smoke": "node scripts/engine-smoke.mjs",
     "dist": "electron-vite build && electron-builder --win --x64"
   },
   "dependencies": {

@@ -1,3 +1,11 @@
+# typescript-eslint 8.x needs the JavaScript compiler API, which TypeScript 7 (native) no longer ships.
+# Give it its own TypeScript 6.0 while the project itself type-checks with TypeScript 7.
+packageExtensions:
+  typescript-eslint:
+    dependencies:
+      typescript: "~6.0.3"
+overrides:
+  "typescript-eslint>typescript:peer": "-"
 allowBuilds:
   electron: true
   esbuild: true
@@ -11,3 +19,6 @@ minimumReleaseAgeExclude:
   - '@typescript-eslint/typescript-estree@8.75.0'
   - '@typescript-eslint/utils@8.75.0'
   - typescript-eslint@8.75.0
+  - '@typescript-eslint/scope-manager@8.75.0'
+  - '@typescript-eslint/types@8.75.0'
+  - '@typescript-eslint/visitor-keys@8.75.0'

@@ -1,0 +1,49 @@
+# Checked against electron-builder 26.18 (app-builder-lib scheme.json and NSIS templates).
+appId: network.cinderhash.app
+# productName, version and description come from package.json.
+
+directories:
+  output: dist
+  buildResources: build
+
+# package.json and production node_modules (zod) are always added by electron-builder.
+files:
+  - out/**/*
+asar: true
+
+# The tray loads this at runtime from process.resourcesPath.
+extraResources:
+  - from: build/icon.png
+    to: icon.png
+
+# The UI ships English and Turkish only; drop Chromium's other locale packs.
+electronLanguages:
+  - en-US
+  - tr
+
+win:
+  icon: build/icon.png
+  requestedExecutionLevel: asInvoker
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+
+nsis:
+  oneClick: false
+  # Per-user by default (no admin); the install-mode page still lets the user choose "all users".
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  # Honoured by the assisted installer too (uninstaller.nsh checks only DELETE_APP_DATA_ON_UNINSTALL).
+  deleteAppDataOnUninstall: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  artifactName: Cinderhash-Network-Setup-${version}.${ext}
+  include: scripts/installer.nsh
+
+portable:
+  artifactName: Cinderhash-Network-Portable-${version}.${ext}
+  requestExecutionLevel: user
+
+publish: null

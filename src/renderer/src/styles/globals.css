@@ -1,0 +1,181 @@
+@import "tailwindcss";
+
+/*
+ * Cinderhash palette. Default Tailwind colors are removed on purpose:
+ * only these tokens exist, so nothing off-palette can sneak in.
+ *
+ * Contrast (WCAG 2.x, against coal / ash / raised):
+ *   bone 15.0 / 13.5 / 11.9 · muted 5.9 / 5.3 / 4.7 · ember 6.5 / 5.8 / 5.1
+ *   mint 11.1 / 9.9 / 8.8 · danger 5.9 / 5.3 / 4.7 · coal text on the ember gradient ≥ 4.4 (5.3 mid)
+ *   rose alone is 4.4:1 on coal, so it only appears inside gradients and shapes, never as small text.
+ */
+@theme {
+  --color-*: initial;
+  --color-coal: #17131a;
+  --color-ash: #231d27;
+  --color-raised: #2e2633;
+  --color-line: #3b3241;
+  --color-ember: #ff6a3d;
+  --color-rose: #e23a6e;
+  --color-mint: #4fe0b5;
+  --color-bone: #efe7e1;
+  --color-muted: #9a8fa0;
+  --color-danger: #ff5470;
+
+  --font-sans: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --ease-ember: cubic-bezier(0.22, 1, 0.36, 1);
+
+  --animate-breathe: breathe 1.6s ease-in-out infinite;
+
+  @keyframes breathe {
+    0%,
+    100% {
+      opacity: 0.45;
+    }
+    50% {
+      opacity: 0.9;
+    }
+  }
+}
+
+/* Frameless window: the title bar is the drag handle, its buttons are not. */
+@utility drag-region {
+  -webkit-app-region: drag;
+  app-region: drag;
+}
+
+@utility no-drag {
+  -webkit-app-region: no-drag;
+  app-region: no-drag;
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  body {
+    margin: 0;
+    overflow: hidden;
+    background-color: var(--color-coal);
+    color: var(--color-bone);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    user-select: none;
+  }
+
+  /* Text the user may want to copy stays selectable. */
+  .selectable {
+    user-select: text;
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-ember) 45%, transparent);
+    color: var(--color-bone);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-bone);
+    outline-offset: 2px;
+  }
+
+  button,
+  [role="switch"],
+  [role="radio"] {
+    cursor: pointer;
+  }
+
+  button:disabled {
+    cursor: not-allowed;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-line) transparent;
+  }
+
+  /* Native modal dialog: fade + slight lift, opacity/transform only. */
+  dialog.ch-dialog {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+    transition:
+      opacity 160ms var(--ease-ember),
+      transform 160ms var(--ease-ember),
+      overlay 160ms allow-discrete,
+      display 160ms allow-discrete;
+  }
+
+  dialog.ch-dialog[open] {
+    opacity: 1;
+    transform: none;
+  }
+
+  @starting-style {
+    dialog.ch-dialog[open] {
+      opacity: 0;
+      transform: translateY(8px) scale(0.98);
+    }
+  }
+
+  dialog.ch-dialog::backdrop {
+    background-color: rgb(10 8 12 / 0.72);
+  }
+
+  /* Range input styled to the palette (sound volume). */
+  input[type="range"].ch-range {
+    appearance: none;
+    height: 20px;
+    background: transparent;
+  }
+
+  input[type="range"].ch-range::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 999px;
+    background: linear-gradient(
+      to right,
+      var(--color-ember) 0%,
+      var(--color-rose) var(--fill, 50%),
+      var(--color-line) var(--fill, 50%)
+    );
+  }
+
+  input[type="range"].ch-range:disabled::-webkit-slider-runnable-track {
+    background: var(--color-line);
+  }
+
+  input[type="range"].ch-range::-webkit-slider-thumb {
+    appearance: none;
+    width: 16px;
+    height: 16px;
+    margin-top: -6px;
+    border-radius: 999px;
+    background: var(--color-bone);
+    border: 3px solid var(--color-coal);
+  }
+
+  input[type="range"].ch-range:disabled::-webkit-slider-thumb {
+    background: var(--color-muted);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
