@@ -17,6 +17,7 @@ export const settingsSchema = z.object({
   soundEnabled: z.boolean(),
   soundVolume: z.number().min(0).max(1),
   language: languageSchema,
+  onboardingDone: z.boolean(),
 }) satisfies z.ZodType<Settings>;
 
 /** What the renderer may send: any subset of known keys, nothing else. */
@@ -32,6 +33,7 @@ const lenientSettingsSchema = z.object({
   soundEnabled: z.boolean().catch(DEFAULT_SETTINGS.soundEnabled),
   soundVolume: z.number().min(0).max(1).catch(DEFAULT_SETTINGS.soundVolume),
   language: languageSchema.catch(DEFAULT_SETTINGS.language),
+  onboardingDone: z.boolean().catch(DEFAULT_SETTINGS.onboardingDone),
 });
 
 export function parseStoredSettings(raw: unknown): Settings {

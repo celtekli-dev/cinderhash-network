@@ -51,6 +51,8 @@ export interface Settings {
   /** 0..1 */
   soundVolume: number;
   language: "tr" | "en";
+  /** False until the first-run tour has been finished or skipped. */
+  onboardingDone: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -62,6 +64,7 @@ export const DEFAULT_SETTINGS: Settings = {
   soundEnabled: true,
   soundVolume: 0.6,
   language: "tr",
+  onboardingDone: false,
 };
 
 export interface DiagnosticTarget {
