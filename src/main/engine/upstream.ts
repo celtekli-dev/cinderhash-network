@@ -23,13 +23,14 @@ type Subnet = readonly [network: string, prefix: number];
 /**
  * Addresses are classified by value through net.BlockList, never by string
  * shape, so alternative spellings (e.g. "::ffff:7f00:1") cannot slip past.
- * Each IPv4 range is also registered in its IPv4-mapped IPv6 form.
+ * Each IPv4 range is also registered in its IPv4-mapped and NAT64 IPv6 forms.
  */
 function buildBlockList(v4: readonly Subnet[], v6: readonly Subnet[]): net.BlockList {
   const list = new net.BlockList();
   for (const [network, prefix] of v4) {
     list.addSubnet(network, prefix, "ipv4");
     list.addSubnet(`::ffff:${network}`, 96 + prefix, "ipv6");
+    list.addSubnet(`64:ff9b::${network}`, 96 + prefix, "ipv6"); // NAT64 embedding
   }
   for (const [network, prefix] of v6) list.addSubnet(network, prefix, "ipv6");
   return list;
@@ -42,7 +43,6 @@ const LOOPBACK = buildBlockList(
   ],
   [
     ["::", 127], // :: and ::1
-    ["64:ff9b::7f00:0", 104], // NAT64 form of 127/8
   ],
 );
 
@@ -57,6 +57,7 @@ const PRIVATE = buildBlockList(
   [
     ["fc00::", 7],
     ["fe80::", 10],
+    ["64:ff9b:1::", 48], // local-use NAT64 prefix
   ],
 );
 

@@ -75,7 +75,7 @@ export const tr = {
     title: "Discord",
     action: "Discord'u yeniden başlat",
     description:
-      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Ses farklı bir yoldan (UDP) gittiği için sesli kanallar her zaman çalışmayabilir.",
+      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Masaüstü Discord 'Update failed' ekranında kalırsa tarayıcıdan discord.com/app adresini kullanın; orada çalışır. Sesli kanallar (UDP) her zaman çalışmayabilir.",
     needsConnection: "Önce bağlan.",
     notInstalled: "Bu bilgisayarda Discord bulunamadı.",
     done: "Discord yeniden başlatıldı.",
@@ -147,8 +147,7 @@ export const tr = {
       "Ayarların dahil tüm yerel veriler silinir.",
     ],
     finalInstalled: "Uygulama kapanır ve kaldırma programı çalışır.",
-    finalPortable:
-      "Uygulama kapanır. Taşınabilir sürümü kullandığın için .exe dosyasını sonra kendin silmelisin.",
+    finalPortable: "Uygulama kapanır. Taşınabilir sürümü kullandığın için .exe dosyasını sonra kendin silmelisin.",
     finalDev: "Uygulama kapanır (geliştirme sürümü, hiçbir şey kaldırılmaz).",
     irreversible: "Bu işlem geri alınamaz.",
     confirm: "Uygulamayı kaldır",
@@ -191,9 +190,8 @@ export const tr = {
     PORT_UNAVAILABLE:
       "Gereken yerel bağlantı noktası başka bir program tarafından kullanılıyor. Açık VPN veya proxy uygulamalarını kapatıp tekrar dene.",
     SYSTEM_PROXY_FAILED:
-      "Windows proxy ayarı değiştirilemedi. Tekrar dene; olmazsa Ayarlar'daki \"Ağı onar\" düğmesini kullan.",
-    NO_WORKING_PROFILE:
-      "Bu ağda işe yarayan bir yöntem bulunamadı. Başka bir profil seçip tekrar deneyebilirsin.",
+      'Windows proxy ayarı değiştirilemedi. Tekrar dene; olmazsa Ayarlar\'daki "Ağı onar" düğmesini kullan.',
+    NO_WORKING_PROFILE: "Bu ağda işe yarayan bir yöntem bulunamadı. Başka bir profil seçip tekrar deneyebilirsin.",
     NO_INTERNET: "İnternet bağlantın yok gibi görünüyor. Bağlantını kontrol edip tekrar dene.",
     UNKNOWN: "Beklenmeyen bir sorun oluştu. Tekrar dene.",
   } satisfies Record<EngineErrorCode, string>,

@@ -72,7 +72,7 @@ export const en: Messages = {
     title: "Discord",
     action: "Restart Discord",
     description:
-      "Closes Discord and reopens it through this app. Voice travels a different way (UDP), so voice channels may not always work.",
+      "Closes Discord and reopens it through this app. If desktop Discord stays on 'Update failed', use discord.com/app in your browser, where it works. Voice channels (UDP) may not always work.",
     needsConnection: "Connect first.",
     notInstalled: "Discord wasn't found on this computer.",
     done: "Discord restarted.",
@@ -144,8 +144,7 @@ export const en: Messages = {
       "All local data, including your settings, is deleted.",
     ],
     finalInstalled: "The app closes and the uninstaller runs.",
-    finalPortable:
-      "The app closes. Since you're using the portable version, delete the .exe file yourself afterwards.",
+    finalPortable: "The app closes. Since you're using the portable version, delete the .exe file yourself afterwards.",
     finalDev: "The app closes (development build, nothing is uninstalled).",
     irreversible: "This can't be undone.",
     confirm: "Uninstall app",
@@ -161,8 +160,7 @@ export const en: Messages = {
       installed: "Installed",
       dev: "Development",
     },
-    tagline:
-      "Driverless, one-click unblocking. Local proxy, encrypted DNS and packet fragmentation, all our own code.",
+    tagline: "Driverless, one-click unblocking. Local proxy, encrypted DNS and packet fragmentation, all our own code.",
     privacyHeading: "Privacy",
     privacy: [
       "No accounts, no telemetry. Nothing is collected or sent anywhere.",
@@ -186,10 +184,9 @@ export const en: Messages = {
   },
 
   errors: {
-    PORT_UNAVAILABLE:
-      "The local port it needs is used by another program. Close any VPN or proxy apps and try again.",
+    PORT_UNAVAILABLE: "The local port it needs is used by another program. Close any VPN or proxy apps and try again.",
     SYSTEM_PROXY_FAILED:
-      "The Windows proxy setting couldn't be changed. Try again; if that fails, use \"Repair network\" in Settings.",
+      'The Windows proxy setting couldn\'t be changed. Try again; if that fails, use "Repair network" in Settings.',
     NO_WORKING_PROFILE: "No method worked on this network. You can pick another profile and try again.",
     NO_INTERNET: "You don't seem to be online. Check your connection and try again.",
     UNKNOWN: "Something unexpected went wrong. Try again.",

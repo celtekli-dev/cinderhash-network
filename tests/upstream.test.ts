@@ -35,6 +35,9 @@ describe("address classification", () => {
     "::ffff:c0a8:101",
     "fd00::1",
     "fe80::1",
+    "64:ff9b::c0a8:101",
+    "64:ff9b::10.0.0.5",
+    "64:ff9b:1::1",
   ])("treats %s as private", (address) => {
     expect(isPrivateAddress(address)).toBe(true);
   });
