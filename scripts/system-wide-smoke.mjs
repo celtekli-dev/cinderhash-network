@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
  * Real-network smoke test for system-wide mode, run under plain Node.
- * It NEVER changes the Windows DNS or proxy settings and needs no admin rights:
- * it starts the local DNS server and the SNI forwarder on real ports (alternates
- * when one is busy) and points nslookup/curl at them explicitly.
+ * It NEVER changes Windows (no name-resolution rules, no DNS or proxy setting)
+ * and needs no admin rights: it starts the local DNS server and the SNI
+ * forwarder on real ports (alternates when one is busy), points nslookup/curl
+ * at them explicitly, and only READS the NRPT at the end.
  *
  *   node scripts/system-wide-smoke.mjs
  */
@@ -88,10 +89,10 @@ async function curlThrough(host, path, forwarder) {
 
 const engineModule = await load(join(root, "src", "main", "engine", "index.ts"), "engine.mjs");
 const domainsModule = await load(join(root, "src", "shared", "app-domains.ts"), "app-domains.mjs");
-const { Engine, LogBook, FORWARDER_HOST } = engineModule;
+const { Engine, LogBook, FORWARDER_HOST, WindowsNrptBackend, NRPT_TAG } = engineModule;
 const domains = domainsModule.appDomainList({ presets: { discord: true, roblox: true }, customDomains: [] });
 
-console.log("\nCinderhash system-wide smoke test. Windows DNS and proxy settings are NOT touched.\n");
+console.log("\nCinderhash system-wide smoke test. Nothing in Windows is changed (NRPT, DNS, proxy).\n");
 
 let engine = null;
 let log = null;
@@ -108,7 +109,7 @@ search: for (const dnsPort of DNS_PORTS) {
     });
     const started = await engine.startSystemWide({ domains, dnsProvider: "cloudflare" }, { requireForwarder: true });
     if (started.ok) {
-      chosen = { dnsPort, tlsPort, ipv6: started.ipv6 };
+      chosen = { dnsPort, tlsPort };
       break search;
     }
     console.log(`  ${started.errorCode} with DNS port ${dnsPort} / forwarder port ${tlsPort}, trying alternates`);
@@ -118,6 +119,12 @@ search: for (const dnsPort of DNS_PORTS) {
 if (!chosen || !engine) {
   console.log("No free port combination found.");
   process.exit(1);
+}
+
+console.log("0) Disconnected: listed names get their REAL address (apps keep working, unprotected)");
+{
+  const { command, output } = await nslookup("discord.com", chosen.dnsPort);
+  console.log(`  $ ${command}\n${output}\n`);
 }
 
 const connectStarted = performance.now();
@@ -134,7 +141,7 @@ console.log(
 console.log(`App domains: ${domains.join(", ")}\n`);
 
 const forwarder = { host: FORWARDER_HOST, port: chosen.tlsPort };
-console.log("1) DNS answers");
+console.log("1) Connected: listed names point at the forwarder, others are relayed");
 for (const name of ["discord.com", "updates.discord.com", "example.com"]) {
   const { command, output } = await nslookup(name, chosen.dnsPort);
   console.log(`  $ ${command}\n${output}`);
@@ -176,5 +183,20 @@ console.log(
 );
 
 await engine.disconnect();
+console.log("\n4) Disconnected again: back to real addresses");
+{
+  const { command, output } = await nslookup("discord.com", chosen.dnsPort);
+  console.log(`  $ ${command}\n${output}`);
+}
 await engine.stopSystemWide();
 console.log("\nStopped. Ports released.");
+
+if (process.platform === "win32") {
+  console.log("\n5) NRPT on this machine (read-only, no administrator rights)");
+  const table = await new WindowsNrptBackend({ workDir: join(root, "node_modules", ".cache") }).read();
+  const ours = table.rules.filter((rule) => rule.displayName === NRPT_TAG);
+  console.log(
+    `  local rules: ${table.rules.length}, ours (${NRPT_TAG}): ${ours.length}, ` +
+      `Group Policy rules present: ${table.policyRulesPresent}, old adapter DNS left: ${table.legacyAdapterDns}`,
+  );
+}

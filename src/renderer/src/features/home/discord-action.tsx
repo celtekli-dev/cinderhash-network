@@ -1,3 +1,4 @@
+import { APP_PRESETS, isCoveredBy } from "@shared/app-domains";
 import { ArrowRight, RefreshCw } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
@@ -23,6 +24,9 @@ export function DiscordAction() {
   const installed = appInfo?.discordInstalled ?? false;
   const connected = view === "connected";
   const blockedReason = !installed ? t.discord.notInstalled : !connected ? t.discord.needsConnection : null;
+  const { enabled: systemWideOn, appliedDomains } = status.systemWide;
+  // On, and Windows' rules really cover Discord (the preset may be off or not applied yet).
+  const discordRouted = systemWideOn && APP_PRESETS.discord.every((domain) => isCoveredBy(domain, appliedDomains));
 
   // A result from an earlier session is stale once the connection changes.
   useEffect(() => {
@@ -69,14 +73,14 @@ export function DiscordAction() {
       <p id={descId} className="text-[12px] leading-snug text-muted">
         {t.discord.description}
       </p>
-      {status.systemWide.enabled ? (
+      {discordRouted ? (
         <p className="flex items-center gap-2 text-[12px] leading-snug text-mint">
           <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mint" />
           {connected ? t.discord.systemWideOn : t.discord.systemWideOnIdle}
         </p>
       ) : (
         <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-snug text-muted">
-          <span>{t.discord.systemWideOff}</span>
+          <span>{systemWideOn ? t.discord.systemWideNotListed : t.discord.systemWideOff}</span>
           <Tooltip content={t.discord.systemWideOpenHint}>
             {(trigger) => (
               <button
@@ -85,7 +89,7 @@ export function DiscordAction() {
                 onClick={() => navigate("settings", SYSTEM_WIDE_FOCUS_TARGET)}
                 className="inline-flex items-center gap-1 rounded-md font-medium text-ember hover:underline"
               >
-                {t.discord.systemWideOpen}
+                {systemWideOn ? t.discord.systemWideOpenList : t.discord.systemWideOpen}
                 <ArrowRight aria-hidden="true" size={13} />
               </button>
             )}

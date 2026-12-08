@@ -1,6 +1,7 @@
 /**
- * App domain list for system-wide mode: the names whose DNS answers are
- * redirected to the local SNI forwarder. Shared by the main process (which
+ * App domain list for system-wide mode: the names Windows sends to the local
+ * DNS server (through name-resolution rules) and that are redirected to the
+ * local SNI forwarder while connected. Shared by the main process (which
  * enforces it) and the renderer (which gives instant validation feedback).
  * Pure TypeScript, no Node or DOM APIs.
  */
@@ -112,4 +113,23 @@ export function isCoveredBy(hostname: string, domains: Iterable<string>): boolea
     if (hostname === domain || hostname.endsWith(`.${domain}`)) return true;
   }
   return false;
+}
+
+/** Same domains, order and duplicates ignored. */
+export function sameDomainSet(a: readonly string[], b: readonly string[]): boolean {
+  const left = new Set(a);
+  const right = new Set(b);
+  return left.size === right.size && [...left].every((domain) => right.has(domain));
+}
+
+/**
+ * With the mode on: the list in the settings differs from what the Windows
+ * rules cover, so it needs to be applied (one administrator prompt).
+ */
+export function hasPendingDomains(
+  enabled: boolean,
+  appliedDomains: readonly string[],
+  selection: AppDomainSelection,
+): boolean {
+  return enabled && !sameDomainSet(appliedDomains, appDomainList(selection));
 }

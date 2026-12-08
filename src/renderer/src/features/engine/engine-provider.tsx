@@ -43,7 +43,7 @@ const INITIAL_STATUS: EngineStatus = {
   connectedAt: null,
   stats: EMPTY_STATS,
   errorCode: null,
-  systemWide: { enabled: false, dnsServerRunning: false, forwarderRunning: false },
+  systemWide: { enabled: false, appliedDomains: [], dnsServerRunning: false, forwarderRunning: false },
 };
 
 const ZERO_RATES: Rates = { up: 0, down: 0 };

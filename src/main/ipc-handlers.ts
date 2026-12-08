@@ -23,6 +23,7 @@ export interface IpcBackend {
   runDiagnostics(): Promise<DiagnosticResult[]>;
   launchDiscord(): Promise<ActionResult>;
   enableSystemWide(): Promise<ActionResult>;
+  applySystemWideDomains(): Promise<ActionResult>;
   disableSystemWide(): Promise<ActionResult>;
   repairNetwork(): Promise<ActionResult>;
   uninstall(): Promise<ActionResult>;
@@ -66,6 +67,7 @@ export function registerIpc(backend: IpcBackend): void {
   handle(IPC.runDiagnostics, () => backend.runDiagnostics());
   handle(IPC.launchDiscord, () => backend.launchDiscord());
   handle(IPC.enableSystemWide, () => backend.enableSystemWide());
+  handle(IPC.applySystemWideDomains, () => backend.applySystemWideDomains());
   handle(IPC.disableSystemWide, () => backend.disableSystemWide());
   handle(IPC.repairNetwork, () => backend.repairNetwork());
   handle(IPC.uninstall, () => backend.uninstall());

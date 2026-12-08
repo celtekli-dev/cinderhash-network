@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   APP_PRESETS,
   appDomainList,
+  hasPendingDomains,
   isCoveredBy,
   isValidAppDomain,
   MAX_CUSTOM_DOMAINS,
   normalizeAppDomain,
+  sameDomainSet,
 } from "@shared/app-domains";
 import { DomainMatcher } from "../src/main/engine/domain-matcher";
 
@@ -67,6 +69,24 @@ describe("isCoveredBy", () => {
     expect(isCoveredBy("cdn.discordapp.com", APP_PRESETS.discord)).toBe(true);
     expect(isCoveredBy("notdiscord.com", APP_PRESETS.discord)).toBe(false);
     expect(isCoveredBy("example.net", [])).toBe(false);
+  });
+});
+
+describe("pending list changes", () => {
+  const selection = { presets: { discord: false, roblox: true }, customDomains: ["example-game.net"] };
+
+  it("compares domain lists as sets", () => {
+    expect(sameDomainSet(["a.com", "b.com"], ["b.com", "a.com", "a.com"])).toBe(true);
+    expect(sameDomainSet(["a.com"], ["a.com", "b.com"])).toBe(false);
+    expect(sameDomainSet([], [])).toBe(true);
+  });
+
+  it("is pending only while the mode is on and the applied rules differ from the list", () => {
+    const applied = appDomainList(selection);
+    expect(hasPendingDomains(true, [...applied].reverse(), selection)).toBe(false);
+    expect(hasPendingDomains(true, ["roblox.com"], selection)).toBe(true);
+    expect(hasPendingDomains(true, [], selection)).toBe(true);
+    expect(hasPendingDomains(false, [], selection)).toBe(false);
   });
 });
 

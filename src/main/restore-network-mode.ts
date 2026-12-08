@@ -1,8 +1,8 @@
 import { app } from "electron";
 import { join } from "node:path";
-import { ElevationDeclinedError, JsonFileDnsStateStore, SystemDnsController } from "./engine/system-dns";
+import { ElevationDeclinedError } from "./engine/nrpt-rules";
 import { JsonFileStateStore, SystemProxyController } from "./engine/system-proxy";
-import { WindowsDnsBackend } from "./engine/windows-dns-backend";
+import { createWindowsNrptController } from "./engine/windows-nrpt-backend";
 import { WindowsProxyBackend } from "./engine/windows-proxy-backend";
 import { SettingsStore } from "./settings-store";
 
@@ -12,14 +12,14 @@ export const RESTORE_NETWORK_SWITCH = "--restore-network";
 /** Exit codes scripts/installer.nsh understands. */
 export const RESTORE_EXIT = { ok: 0, failed: 1, timedOut: 2, dnsElevationDeclined: 3 } as const;
 
-// Proxy round trips plus, when system-wide mode changed DNS, the administrator prompt.
+// Proxy round trips plus, when system-wide mode left rules, the administrator prompt.
 // Never let a stuck call block the uninstaller forever.
 const HARD_TIMEOUT_MS = 4 * 60_000;
 
 /**
  * Headless run for the uninstaller. It terminates the app before removing it, so without this a
- * pointer to our (now gone) PAC, the system-wide DNS change and the login item would outlive the
- * installation. The DNS part asks for administrator rights only when there is something to undo.
+ * pointer to our (now gone) PAC, the system-wide name-resolution rules and the login item would
+ * outlive the installation. Removing the rules asks for administrator rights only when some exist.
  */
 export function runRestoreNetworkMode(): void {
   const watchdog = setTimeout(() => app.exit(RESTORE_EXIT.timedOut), HARD_TIMEOUT_MS);
@@ -34,11 +34,7 @@ export function runRestoreNetworkMode(): void {
         exitCode = RESTORE_EXIT.failed;
       }
       try {
-        const dns = new SystemDnsController(
-          new WindowsDnsBackend({ workDir: userData }),
-          new JsonFileDnsStateStore(join(userData, "system-dns-state.json")),
-        );
-        await dns.repair();
+        await createWindowsNrptController(userData).remove();
         const settings = new SettingsStore(join(userData, "settings.json"));
         const current = settings.get();
         if (current.systemWide.enabled) {

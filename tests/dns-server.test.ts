@@ -1,7 +1,7 @@
 import dgram from "node:dgram";
 import net from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
-import { LocalDnsServer, type DnsTransport } from "../src/main/engine/dns-server";
+import { DEFAULT_DNS_ADDRESSES, LocalDnsServer, type DnsTransport } from "../src/main/engine/dns-server";
 import {
   decodeResponse,
   DNS_TYPE_A,
@@ -168,7 +168,11 @@ describe("LocalDnsServer", () => {
     expect(transport.calls).toEqual([{ name: "notdiscord.com", type: DNS_TYPE_A }]);
   });
 
-  it("is a plain relay while disconnected, with app-domain TTLs capped", async () => {
+  it("binds only 127.0.0.1 by default, as a required address (the one the Windows rules name)", () => {
+    expect(DEFAULT_DNS_ADDRESSES).toEqual([{ address: "127.0.0.1", required: true }]);
+  });
+
+  it("gives listed names their real address while disconnected, with app-domain TTLs capped", async () => {
     const { server, transport } = create({ redirect: false });
     const answer = decodeResponse((await server.handle(plainQuery("discord.com", DNS_TYPE_A), "udp"))!);
     expect(formatIpv4(answer.answers[0]!.data)).toBe("203.0.113.10");

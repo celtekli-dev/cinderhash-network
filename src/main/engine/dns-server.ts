@@ -60,7 +60,10 @@ export interface LocalDnsServerOptions {
    * switching between relay and redirect takes effect quickly without a cache flush.
    */
   appTtlSeconds?: number;
-  /** Answer SERVFAIL after this long, so Windows moves on to its secondary resolver. */
+  /**
+   * Answer SERVFAIL after this long. Windows has no other server for the listed
+   * names (the NRPT rule names only us), so a clear failure beats a hang.
+   */
   relayTimeoutMs?: number;
   now?: () => number;
   log?: LogFn;
@@ -76,10 +79,11 @@ interface CacheEntry {
   expiresAt: number;
 }
 
-export const DEFAULT_DNS_ADDRESSES: readonly DnsBindAddress[] = [
-  { address: "127.0.0.1", required: true },
-  { address: "::1", required: false },
-];
+/**
+ * IPv4 loopback only: it is the one name server the Windows rules point at, so
+ * it is required (nothing listens on ::1, nothing there to hijack).
+ */
+export const DEFAULT_DNS_ADDRESSES: readonly DnsBindAddress[] = [{ address: "127.0.0.1", required: true }];
 
 const MAX_CACHE_ENTRIES = 4000;
 const MAX_CACHE_TTL_S = 1800;
@@ -90,11 +94,19 @@ const TCP_IDLE_MS = 10_000;
 const MAX_TCP_MESSAGE = 65_535;
 
 /**
- * Local DNS server for system-wide mode, on loopback only. Names on the app
- * list are answered locally (A = forwarder address, AAAA/HTTPS/SVCB = no data)
- * while the forwarder runs; everything else is relayed unchanged over DoH and
- * cached by TTL. DoH trouble yields a quick SERVFAIL, so Windows falls back to
- * its secondary resolver. Queried names are never logged.
+ * Local DNS server for system-wide mode, on loopback only. Windows sends it
+ * only the listed app domains (NRPT rules). While the forwarder runs (connected)
+ * they are answered locally (A = forwarder address, AAAA/HTTPS/SVCB = no data);
+ * otherwise they get their real answers over DoH, so apps keep working, just
+ * unprotected. Anything else that still arrives is relayed unchanged over DoH.
+ * Answers are cached by TTL; DoH trouble yields a quick SERVFAIL. Queried names
+ * are never logged.
+ *
+ * Sockets: `exclusive: true` only affects Node's cluster handle sharing, not
+ * Windows. What keeps another program off 127.0.0.1:53 while we hold it is
+ * Windows itself (default socket security refuses a second bind of the same
+ * address, even with SO_REUSEADDR); while the app is not running, the port is
+ * free for anyone. See SECURITY.md.
  */
 export class LocalDnsServer {
   readonly #transport: DnsTransport;

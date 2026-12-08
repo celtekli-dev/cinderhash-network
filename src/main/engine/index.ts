@@ -20,5 +20,12 @@ export { BYPASS_PROFILES, type BypassProfile } from "./types";
 export { LocalDnsServer, DEFAULT_DNS_ADDRESSES, DNS_PORT } from "./dns-server";
 export { SniForwarder, FORWARDER_HOST } from "./sni-forwarder";
 export { DomainMatcher } from "./domain-matcher";
-export { SystemDnsController, JsonFileDnsStateStore, SYSTEM_WIDE_DNS, type DnsBackend } from "./system-dns";
-export { WindowsDnsBackend } from "./windows-dns-backend";
+export {
+  NrptController,
+  JsonFileNrptStateStore,
+  LegacyDnsStateFile,
+  NRPT_TAG,
+  NRPT_NAME_SERVER,
+  type NrptBackend,
+} from "./nrpt-rules";
+export { WindowsNrptBackend } from "./windows-nrpt-backend";

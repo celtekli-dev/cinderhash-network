@@ -8,12 +8,14 @@
  *   __cinderhashMock.rejectNext("runDiagnostics")   // next call of that method rejects
  *   __cinderhashMock.setDiscordInstalled(false)
  *   __cinderhashMock.setDistribution("portable")
- *   __cinderhashMock.failNextSystemWide("ELEVATION_DECLINED") // next enable/disable fails with that code
+ *   __cinderhashMock.failNextSystemWide("ELEVATION_DECLINED") // next enable/apply/disable fails with that code
+ *   __cinderhashMock.dropRules()                    // as if Windows lost the rules (list shows as not applied)
  *   __cinderhashMock.resetSettings()                // back to defaults (first-run tour shows again after reload)
  *
  * Settings survive a page reload (sessionStorage), like the real settings file
  * survives a restart, so first-run behaviour can be checked end to end.
  */
+import { appDomainList } from "@shared/app-domains";
 import {
   DEFAULT_SETTINGS,
   type ActionResult,
@@ -80,6 +82,8 @@ export function installDevMock(): void {
     errorCode: null,
     systemWide: {
       enabled: settings.systemWide.enabled,
+      // After a reload the rules are assumed to match the stored list.
+      appliedDomains: settings.systemWide.enabled ? appDomainList(settings.systemWide) : [],
       dnsServerRunning: settings.systemWide.enabled,
       forwarderRunning: false,
     },
@@ -265,9 +269,23 @@ export function installDevMock(): void {
       await delay(1800);
       const code = takeSystemWideFailure();
       if (code) return { ok: false, errorCode: code };
-      log("info", "DNS_SERVER_LISTENING", "127.0.0.1:53, [::1]:53");
-      log("success", "SYSTEM_DNS_SET");
-      setSystemWide(true);
+      log("info", "DNS_SERVER_LISTENING", "127.0.0.1:53");
+      const domains = appDomainList(settings.systemWide);
+      if (domains.length > 0) log("success", "NAME_RULES_SET", String(domains.length));
+      setSystemWide(true, domains);
+      return { ok: true };
+    },
+
+    async applySystemWideDomains(): Promise<ActionResult> {
+      maybeReject("applySystemWideDomains");
+      if (!settings.systemWide.enabled) return { ok: true };
+      await delay(1600);
+      const code = takeSystemWideFailure();
+      if (code) return { ok: false, errorCode: code };
+      const domains = appDomainList(settings.systemWide);
+      if (domains.length > 0) log("success", "NAME_RULES_SET", String(domains.length));
+      else log("info", "NAME_RULES_REMOVED");
+      setSystemWide(true, domains);
       return { ok: true };
     },
 
@@ -276,8 +294,8 @@ export function installDevMock(): void {
       await delay(1500);
       const code = takeSystemWideFailure();
       if (code) return { ok: false, errorCode: code };
-      log("info", "SYSTEM_DNS_RESTORED");
-      setSystemWide(false);
+      if (status.systemWide.appliedDomains.length > 0) log("info", "NAME_RULES_REMOVED");
+      setSystemWide(false, []);
       return { ok: true };
     },
 
@@ -287,8 +305,8 @@ export function installDevMock(): void {
       if (settings.systemWide.enabled) {
         const code = takeSystemWideFailure();
         if (code) return { ok: false, errorCode: code };
-        log("info", "SYSTEM_DNS_RESTORED");
-        setSystemWide(false);
+        if (status.systemWide.appliedDomains.length > 0) log("info", "NAME_RULES_REMOVED");
+        setSystemWide(false, []);
       }
       log("success", "NETWORK_REPAIRED");
       return { ok: true };
@@ -344,17 +362,27 @@ export function installDevMock(): void {
     return code;
   }
 
-  function setSystemWide(enabled: boolean): void {
+  function setSystemWide(enabled: boolean, appliedDomains: string[]): void {
     settings = { ...settings, systemWide: { ...settings.systemWide, enabled } };
     storeSettings(settings);
     emitStatus({
-      systemWide: { enabled, dnsServerRunning: enabled, forwarderRunning: enabled && status.state === "connected" },
+      systemWide: {
+        enabled,
+        appliedDomains,
+        dnsServerRunning: enabled,
+        forwarderRunning: enabled && status.state === "connected",
+      },
     });
   }
 
   const controls = {
     failNextSystemWide(code: SystemWideErrorCode = "ELEVATION_DECLINED") {
       failNextSystemWideCode = code;
+    },
+    dropRules() {
+      if (!settings.systemWide.enabled) return;
+      log("warn", "NAME_RULES_MISSING");
+      setSystemWide(true, []);
     },
     failNextConnect(code: EngineErrorCode = "NO_WORKING_PROFILE") {
       failNextCode = code;

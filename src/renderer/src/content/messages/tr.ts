@@ -100,11 +100,13 @@ export const tr = {
     title: "Discord",
     action: "Discord'u yeniden başlat",
     description:
-      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Sistem geneli mod açıksa masaüstü Discord güncelleyicisiyle birlikte çalışır; kapalıysa 'Update failed' ekranında kalabilir, o zaman tarayıcıdan discord.com/app adresini kullan. Sesli kanallar (UDP) her zaman çalışmayabilir.",
+      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Sistem geneli mod açık ve Discord listedeyse masaüstü Discord güncelleyicisiyle birlikte çalışır; değilse 'Update failed' ekranında kalabilir, o zaman tarayıcıdan discord.com/app adresini kullan. Sesli kanallar (UDP) her zaman çalışmayabilir.",
     systemWideOn: "Sistem geneli mod açık: masaüstü Discord da uygulamadan geçer.",
     systemWideOnIdle: "Sistem geneli mod açık: bağlanınca masaüstü Discord da çalışır.",
     systemWideOff: "Masaüstü Discord güncellenmiyor mu?",
     systemWideOpen: "Sistem geneli modu aç",
+    systemWideNotListed: "Sistem geneli mod açık ama Discord listesi henüz uygulanmadı.",
+    systemWideOpenList: "Listeyi aç",
     systemWideOpenHint: "Ayarlar'daki Sistem geneli mod bölümünü açar. Orada ne yaptığını okuyup açabilirsin.",
     needsConnection: "Önce bağlan.",
     notInstalled: "Bu bilgisayarda Discord bulunamadı.",
@@ -188,7 +190,7 @@ export const tr = {
     tourAction: "Tanıtımı tekrar izle",
     repairTitle: "Ağı onar",
     repairDescription:
-      "İnternet ayarlarını bu uygulamadan önceki haline döndürür; sistem geneli mod açıksa onu da kapatır (Windows yönetici izni ister). Uygulamayı kapattıktan sonra internet açılmıyorsa kullan.",
+      "İnternet ayarlarını bu uygulamadan önceki haline döndürür; sistem geneli mod açıksa onu da kapatır ve Windows'a eklediği kuralları siler (Windows yönetici izni ister). Uygulamayı kapattıktan sonra internet açılmıyorsa kullan.",
     repairAction: "Ağı onar",
     repairDone: "Ağ ayarları onarıldı.",
     uninstallTitle: "Uygulamayı kaldır",
@@ -197,17 +199,26 @@ export const tr = {
     systemWide: {
       group: "Sistem geneli mod",
       title: "Masaüstü uygulamalarını da yönlendir",
-      hint: "Açınca Windows'un DNS ayarı bu uygulamaya yönlenir. Bağlıyken yalnızca aşağıdaki listedeki adresler uygulamadan geçer; diğer her şey eskisi gibi doğrudan gider, yavaşlamaz. Uygulama kapalıyken Windows yedek DNS'e (1.1.1.1) geçer, internetin kesilmez.",
+      hint: "Açınca Windows'a bir ad çözümleme kuralı eklenir: yalnızca aşağıdaki listedeki adresler bu uygulamaya sorulur. Diğer bütün adresler ve uygulamalar eskisi gibi kendi DNS ayarınla çalışır, yavaşlamaz. Bağlıyken listedeki adresler uygulamadan geçer; bağlı değilken gerçek adreslerine gider.",
       description:
         "Discord, Roblox gibi masaüstü uygulamaları da çalışır; Windows proxy ayarını dinlemeyen programlar dahil.",
       adminNote:
-        "Açarken ve kapatırken Windows bir kez yönetici izni ister. Bilgisayarının DNS ayarını değiştirir; kapatınca eski haline döndürür.",
+        "Açarken, kapatırken ve listeyi değiştirip uyguladığında Windows bir kez yönetici izni ister. Bilgisayarının DNS ayarına dokunmaz; yalnızca listedeki adresler için kural ekler, kapatınca siler. Mod açıkken uygulama kapalıysa listedeki adresler açılmaz.",
       enabling: "Windows'un izin penceresini onayla…",
-      disabling: "DNS ayarın geri yükleniyor, izin penceresini onayla…",
+      disabling: "Kurallar siliniyor, izin penceresini onayla…",
+      applying: "Liste uygulanıyor, izin penceresini onayla…",
       onConnected: "Açık. Listedeki uygulamalar şu an bu uygulamadan geçiyor.",
       onIdle: "Açık. Bağlanınca listedeki uygulamalar da yönlendirilir.",
+      onPending: "Açık. Listede henüz uygulanmamış değişiklik var.",
       dnsDown:
-        "Açık, ama yerel DNS sunucusu başlatılamadı. İnternet yedek DNS ile çalışır; uygulamayı yeniden başlatmayı dene.",
+        "Açık, ama yerel DNS sunucusu başlatılamadı; listedeki adresler şu an açılmaz. Uygulamayı yeniden başlatmayı dene.",
+      pendingTitle: "Değişiklikler henüz uygulanmadı",
+      pendingBody:
+        "Windows'taki kurallar hâlâ önceki listeye göre çalışıyor. Uygulayınca Windows bir kez yönetici izni ister.",
+      missingBody:
+        "Windows'taki kurallar bulunamadı (Windows ya da başka bir program silmiş olabilir). Yeniden eklemek için listeyi uygula; Windows bir kez yönetici izni ister.",
+      applyAction: "Listeyi uygula",
+      applied: "Liste uygulandı.",
       unsupported: "Sistem geneli mod yalnızca Windows'ta kullanılabilir.",
       appsTitle: "Yönlendirilecek uygulamalar",
       presets: {
@@ -242,7 +253,7 @@ export const tr = {
     title: "Uygulama kaldırılsın mı?",
     intro: "Onaylarsan sırasıyla şunlar olur:",
     steps: [
-      "Bağlantı kesilir ve ağ ayarların eski haline döner. Sistem geneli mod açıksa DNS ayarın da geri yüklenir (Windows bir kez yönetici izni ister).",
+      "Bağlantı kesilir ve ağ ayarların eski haline döner. Sistem geneli mod açıksa Windows'a eklenen kurallar da silinir (Windows bir kez yönetici izni ister).",
       "Windows ile başlatma kaydı silinir.",
       "Ayarların dahil tüm yerel veriler silinir.",
     ],
@@ -269,7 +280,7 @@ export const tr = {
       "Hesap yok, telemetri yok. Hiçbir şey toplanmaz, hiçbir yere gönderilmez.",
       "Trafiğin doğrudan bilgisayarından sitelere gider. Arada Cinderhash sunucusu yok.",
       "Site adları yalnızca seçtiğin DNS sağlayıcısına şifreli olarak sorulur.",
-      "Sistem geneli mod açıkken bilgisayarındaki tüm uygulamaların DNS sorguları seçtiğin DNS sağlayıcısına şifreli gider. Sorulan adresler hiçbir yere yazılmaz.",
+      "Sistem geneli mod açıkken yalnızca listedeki adresler bu uygulamaya sorulur ve seçtiğin DNS sağlayıcısına şifreli gider. Diğer uygulamaların DNS sorgularına dokunulmaz. Sorulan adresler hiçbir yere yazılmaz.",
       "Bu bilgisayarda yalnızca ayarların saklanır. Gezinme verin kaydedilmez.",
       "Etkinlik kaydı sadece bellekte tutulur ve uygulama kapanınca silinir.",
     ],
@@ -331,7 +342,7 @@ export const tr = {
       },
       systemWide: {
         title: "Sistem geneli mod",
-        body: "Masaüstü Discord ya da Roblox açılmıyorsa bunu aç. Windows bir kez yönetici izni ister; DNS ayarın bu uygulamaya yönlenir ve kapatınca eski haline döner.",
+        body: "Masaüstü Discord ya da Roblox açılmıyorsa bunu aç. Windows bir kez yönetici izni ister ve yalnızca listedeki adresler için bir kural eklenir; diğer her şey eskisi gibi çalışır. Kapatınca kural silinir.",
       },
       troubleshooting: {
         title: "Bir sorun olursa",
@@ -357,12 +368,11 @@ export const tr = {
     ELEVATION_DECLINED:
       'Windows yönetici izni verilmedi, hiçbir şey değişmedi. Tekrar denediğinde açılan pencerede "Evet"e bas.',
     DNS_PORT_UNAVAILABLE:
-      "Yerel DNS bağlantı noktası (53) başka bir program tarafından kullanılıyor (ör. başka bir DNS aracı, VPN ya da Docker). Onu kapatıp tekrar dene; DNS ayarına dokunulmadı.",
+      "Yerel DNS bağlantı noktası (53) başka bir program tarafından kullanılıyor (ör. başka bir DNS aracı, VPN ya da Docker). Onu kapatıp tekrar dene; Windows'ta hiçbir şey değiştirilmedi.",
     FORWARDER_PORT_UNAVAILABLE:
-      "Gereken yerel bağlantı noktası (443) başka bir program tarafından kullanılıyor. Onu kapatıp tekrar dene; DNS ayarına dokunulmadı.",
-    NO_NETWORK_ADAPTER: "Bağlı bir ağ bağdaştırıcısı bulunamadı. İnternete bağlanıp tekrar dene.",
+      "Gereken yerel bağlantı noktası (443) başka bir program tarafından kullanılıyor. Onu kapatıp tekrar dene; Windows'ta hiçbir şey değiştirilmedi.",
     SYSTEM_DNS_FAILED:
-      'Windows DNS ayarı değiştirilemedi. Tekrar dene; olmazsa Ayarlar\'daki "Ağı onar" düğmesini kullan.',
+      'Windows ad çözümleme kuralları eklenemedi ya da silinemedi. Tekrar dene; olmazsa Ayarlar\'daki "Ağı onar" düğmesini kullan. İş ya da okul bilgisayarlarında grup ilkesi buna izin vermeyebilir.',
     UNSUPPORTED: "Bu özellik yalnızca Windows'ta çalışır.",
   } satisfies Record<EngineErrorCode | SystemWideErrorCode, string>,
 
@@ -375,8 +385,7 @@ export const tr = {
     ELEVATION_DECLINED: "İzin verilmedi",
     DNS_PORT_UNAVAILABLE: "DNS portu kullanımda",
     FORWARDER_PORT_UNAVAILABLE: "Port 443 kullanımda",
-    NO_NETWORK_ADAPTER: "Ağ bağdaştırıcısı yok",
-    SYSTEM_DNS_FAILED: "DNS ayarlanamadı",
+    SYSTEM_DNS_FAILED: "Kural eklenemedi",
     UNSUPPORTED: "Desteklenmiyor",
   } satisfies Record<EngineErrorCode | SystemWideErrorCode, string>,
 
@@ -396,7 +405,10 @@ export const tr = {
     SYSTEM_PROXY_RESTORED: () => "Windows proxy ayarı eski haline döndü",
     ENGINE_STOPPED: () => "Bağlantı kapatıldı",
     ENGINE_ERROR: (detail: string) => `Hata: ${detail}`,
-    STALE_STATE_RECOVERED: () => "Önceki oturumdan kalan ağ ayarı temizlendi",
+    STALE_STATE_RECOVERED: (detail: string): string =>
+      detail === "system-wide"
+        ? "Önceki oturumdan kalan Windows kuralları bulundu; sistem geneli mod açık olarak sürüyor"
+        : "Önceki oturumdan kalan ağ ayarı temizlendi",
     DNS_FALLBACK: () => "Şifreli DNS yanıt vermedi, yedek sağlayıcıya geçildi",
     DISCORD_RELAUNCHED: () => "Discord yeniden başlatıldı",
     DISCORD_NOT_FOUND: () => "Discord bulunamadı",
@@ -405,12 +417,10 @@ export const tr = {
     NETWORK_REPAIRED: () => "Ağ ayarları onarıldı",
     DNS_SERVER_LISTENING: (detail: string) => `Yerel DNS sunucusu hazır (${detail})`,
     FORWARDER_LISTENING: (detail: string) => `Uygulama yönlendiricisi hazır (${detail})`,
-    SYSTEM_DNS_SET: () => "Windows DNS ayarı bu uygulamaya yönlendirildi",
-    SYSTEM_DNS_RESTORED: (detail: string): string =>
-      detail === "kept-external-change"
-        ? "Windows DNS ayarı geri yüklendi (bu arada başka bir programın yaptığı değişiklik korundu)"
-        : "Windows DNS ayarı eski haline döndü",
-    ELEVATION_DECLINED: () => "Yönetici izni verilmedi; DNS ayarı değişmedi",
+    NAME_RULES_SET: (detail: string) => `Windows'a ad çözümleme kuralları eklendi (${detail} adres)`,
+    NAME_RULES_REMOVED: () => "Windows'taki ad çözümleme kuralları silindi",
+    NAME_RULES_MISSING: () => "Sistem geneli mod açık ama Windows'taki kurallar bulunamadı; listeyi yeniden uygula",
+    ELEVATION_DECLINED: () => "Yönetici izni verilmedi; Windows'ta hiçbir şey değişmedi",
   } satisfies Record<LogCode, (detail: string) => string>,
 
   units: {

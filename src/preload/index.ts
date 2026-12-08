@@ -30,6 +30,7 @@ const api: CinderhashApi = {
   runDiagnostics: () => ipcRenderer.invoke(IPC.runDiagnostics) as Promise<DiagnosticResult[]>,
   launchDiscord: () => ipcRenderer.invoke(IPC.launchDiscord) as Promise<ActionResult>,
   enableSystemWide: () => ipcRenderer.invoke(IPC.enableSystemWide) as Promise<ActionResult>,
+  applySystemWideDomains: () => ipcRenderer.invoke(IPC.applySystemWideDomains) as Promise<ActionResult>,
   disableSystemWide: () => ipcRenderer.invoke(IPC.disableSystemWide) as Promise<ActionResult>,
   repairNetwork: () => ipcRenderer.invoke(IPC.repairNetwork) as Promise<ActionResult>,
   uninstall: () => ipcRenderer.invoke(IPC.uninstall) as Promise<ActionResult>,

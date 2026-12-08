@@ -100,13 +100,18 @@ describe("Engine system-wide mode", () => {
 
   const config = { domains: ["discord.com", "discord.gg"], dnsProvider: "cloudflare" as const };
 
-  it("relays while disconnected and redirects app domains to the forwarder only while connected", async () => {
+  it("answers listed names with their real address while disconnected, with the forwarder while connected", async () => {
     const { engine, resolver } = await setup();
-    expect(await engine.startSystemWide(config, { requireForwarder: true })).toEqual({ ok: true, ipv6: false });
-    expect(engine.getStatus().systemWide).toEqual({ enabled: false, dnsServerRunning: true, forwarderRunning: false });
+    expect(await engine.startSystemWide(config, { requireForwarder: true })).toEqual({ ok: true });
+    expect(engine.getStatus().systemWide).toEqual({
+      enabled: false,
+      appliedDomains: [],
+      dnsServerRunning: true,
+      forwarderRunning: false,
+    });
     const dnsPort = engine.systemWideEndpoints.dns[0]?.port ?? 0;
 
-    // Disconnected: a plain DoH relay, app domains included.
+    // Disconnected: real answers over DoH, so apps keep working (unprotected) instead of failing.
     expect(await askA(dnsPort, "updates.discord.com")).toEqual(["162.159.128.233"]);
     expect(resolver.queries).toContain("updates.discord.com");
 
@@ -140,13 +145,21 @@ describe("Engine system-wide mode", () => {
     expect(await askA(dnsPort, "discord.com")).toEqual(["162.159.128.233"]);
   });
 
-  it("reports the flag set by the app and stops cleanly", async () => {
+  it("reports the mode and the applied domains set by the app, and stops cleanly", async () => {
     const { engine, statuses } = await setup();
     await engine.startSystemWide(config, { requireForwarder: false });
-    engine.setSystemWideEnabled(true);
-    expect(statuses.at(-1)?.systemWide.enabled).toBe(true);
+    engine.setSystemWideState({ enabled: true, appliedDomains: ["discord.com"] });
+    expect(statuses.at(-1)?.systemWide).toMatchObject({ enabled: true, appliedDomains: ["discord.com"] });
+    const emitted = statuses.length;
+    engine.setSystemWideState({ enabled: true, appliedDomains: ["discord.com"] });
+    expect(statuses).toHaveLength(emitted);
     await engine.stopSystemWide();
-    expect(engine.getStatus().systemWide).toEqual({ enabled: true, dnsServerRunning: false, forwarderRunning: false });
+    expect(engine.getStatus().systemWide).toEqual({
+      enabled: true,
+      appliedDomains: ["discord.com"],
+      dnsServerRunning: false,
+      forwarderRunning: false,
+    });
     expect(engine.systemWideEndpoints.dns).toEqual([]);
   });
 

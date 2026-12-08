@@ -98,11 +98,13 @@ export const en: Messages = {
     title: "Discord",
     action: "Restart Discord",
     description:
-      "Closes Discord and reopens it through this app. With system-wide mode on, desktop Discord works, updater included; with it off, it may stay on 'Update failed', so use discord.com/app in your browser instead. Voice channels (UDP) may not always work.",
+      "Closes Discord and reopens it through this app. With system-wide mode on and Discord in its list, desktop Discord works, updater included; otherwise it may stay on 'Update failed', so use discord.com/app in your browser instead. Voice channels (UDP) may not always work.",
     systemWideOn: "System-wide mode is on: desktop Discord goes through the app too.",
     systemWideOnIdle: "System-wide mode is on: desktop Discord works too once you connect.",
     systemWideOff: "Desktop Discord won't update?",
     systemWideOpen: "Turn on system-wide mode",
+    systemWideNotListed: "System-wide mode is on, but the Discord list isn't applied.",
+    systemWideOpenList: "Open the list",
     systemWideOpenHint:
       "Opens the System-wide mode section in Settings, where you can read what it does and turn it on.",
     needsConnection: "Connect first.",
@@ -187,7 +189,7 @@ export const en: Messages = {
     tourAction: "Replay the tour",
     repairTitle: "Repair network",
     repairDescription:
-      "Restores your internet settings to how they were before this app and turns system-wide mode off if it's on (Windows asks for admin permission). Use it if the internet doesn't work after closing the app.",
+      "Restores your internet settings to how they were before this app; if system-wide mode is on, it turns it off and deletes the rules it added to Windows (Windows asks for admin permission). Use it if the internet doesn't work after closing the app.",
     repairAction: "Repair network",
     repairDone: "Network settings repaired.",
     uninstallTitle: "Uninstall app",
@@ -196,17 +198,26 @@ export const en: Messages = {
     systemWide: {
       group: "System-wide mode",
       title: "Route desktop apps too",
-      hint: "When on, Windows' DNS setting points at this app. While connected, only the addresses in the list below go through the app; everything else goes direct as before, with no slowdown. While the app is closed, Windows falls back to a backup DNS (1.1.1.1), so your internet keeps working.",
+      hint: "When on, Windows gets a name-resolution rule: only the addresses in the list below are looked up through this app. Every other address and app keeps using your own DNS setting as before, with no slowdown. While connected, the listed addresses go through the app; while not connected, they go to their real addresses.",
       description:
         "Desktop apps like Discord and Roblox work too, including programs that ignore the Windows proxy setting.",
       adminNote:
-        "Windows asks for admin permission once when you turn it on and once when you turn it off. It changes your computer's DNS setting and puts it back when turned off.",
+        "Windows asks for admin permission once when you turn it on, when you turn it off and when you apply a changed list. Your computer's DNS setting is not touched; rules are added for the listed addresses only and deleted when you turn it off. While the mode is on and the app is closed, the listed addresses don't open.",
       enabling: "Approve the Windows permission window…",
-      disabling: "Restoring your DNS setting, approve the permission window…",
+      disabling: "Deleting the rules, approve the permission window…",
+      applying: "Applying the list, approve the permission window…",
       onConnected: "On. The apps in the list are going through this app right now.",
       onIdle: "On. The apps in the list are routed too once you connect.",
+      onPending: "On. The list has changes that aren't applied yet.",
       dnsDown:
-        "On, but the local DNS server couldn't start. The internet keeps working with the backup DNS; try restarting the app.",
+        "On, but the local DNS server couldn't start, so the listed addresses don't open right now. Try restarting the app.",
+      pendingTitle: "Changes not applied yet",
+      pendingBody:
+        "The rules in Windows still follow the previous list. Applying asks for Windows admin permission once.",
+      missingBody:
+        "The rules in Windows are gone (Windows or another program may have deleted them). Apply the list to add them again; Windows asks for admin permission once.",
+      applyAction: "Apply the list",
+      applied: "List applied.",
       unsupported: "System-wide mode is only available on Windows.",
       appsTitle: "Apps to route",
       presets: {
@@ -241,7 +252,7 @@ export const en: Messages = {
     title: "Uninstall the app?",
     intro: "If you confirm, this happens in order:",
     steps: [
-      "The connection closes and your network settings are restored. If system-wide mode is on, your DNS setting is restored too (Windows asks for admin permission once).",
+      "The connection closes and your network settings are restored. If system-wide mode is on, the rules it added to Windows are deleted too (Windows asks for admin permission once).",
       "The start-with-Windows entry is removed.",
       "All local data, including your settings, is deleted.",
     ],
@@ -268,7 +279,7 @@ export const en: Messages = {
       "No accounts, no telemetry. Nothing is collected or sent anywhere.",
       "Your traffic goes straight from your computer to the sites. There is no Cinderhash server in between.",
       "Site names are only looked up, encrypted, with the DNS provider you chose.",
-      "While system-wide mode is on, the DNS lookups of every app on your computer go to the DNS provider you chose, encrypted. The names looked up are never written down.",
+      "While system-wide mode is on, only the listed addresses are looked up through this app, encrypted, at the DNS provider you chose. Other apps' DNS lookups are not touched. The names looked up are never written down.",
       "Only your settings are stored on this computer. Your browsing is never recorded.",
       "The activity log lives in memory only and disappears when the app closes.",
     ],
@@ -330,7 +341,7 @@ export const en: Messages = {
       },
       systemWide: {
         title: "System-wide mode",
-        body: "Turn this on if desktop Discord or Roblox won't open. Windows asks for admin permission once; your DNS setting then points at this app and goes back to how it was when you turn it off.",
+        body: "Turn this on if desktop Discord or Roblox won't open. Windows asks for admin permission once and gets a rule for the listed addresses only; everything else works as before. Turning it off deletes the rule.",
       },
       troubleshooting: {
         title: "If something goes wrong",
@@ -355,12 +366,11 @@ export const en: Messages = {
     ELEVATION_DECLINED:
       'Windows admin permission wasn\'t given, so nothing changed. Try again and press "Yes" in the window that opens.',
     DNS_PORT_UNAVAILABLE:
-      "The local DNS port (53) is used by another program (e.g. another DNS tool, a VPN or Docker). Close it and try again; your DNS setting wasn't touched.",
+      "The local DNS port (53) is used by another program (e.g. another DNS tool, a VPN or Docker). Close it and try again; nothing was changed in Windows.",
     FORWARDER_PORT_UNAVAILABLE:
-      "The local port it needs (443) is used by another program. Close it and try again; your DNS setting wasn't touched.",
-    NO_NETWORK_ADAPTER: "No connected network adapter was found. Get online and try again.",
+      "The local port it needs (443) is used by another program. Close it and try again; nothing was changed in Windows.",
     SYSTEM_DNS_FAILED:
-      'The Windows DNS setting couldn\'t be changed. Try again; if that fails, use "Repair network" in Settings.',
+      'The Windows name-resolution rules couldn\'t be added or deleted. Try again; if that fails, use "Repair network" in Settings. On work or school computers, Group Policy may not allow it.',
     UNSUPPORTED: "This feature only works on Windows.",
   },
 
@@ -373,8 +383,7 @@ export const en: Messages = {
     ELEVATION_DECLINED: "Permission not given",
     DNS_PORT_UNAVAILABLE: "DNS port in use",
     FORWARDER_PORT_UNAVAILABLE: "Port 443 in use",
-    NO_NETWORK_ADAPTER: "No network adapter",
-    SYSTEM_DNS_FAILED: "DNS not set",
+    SYSTEM_DNS_FAILED: "Rules not set",
     UNSUPPORTED: "Not supported",
   },
 
@@ -394,7 +403,10 @@ export const en: Messages = {
     SYSTEM_PROXY_RESTORED: () => "Windows proxy setting restored",
     ENGINE_STOPPED: () => "Connection closed",
     ENGINE_ERROR: (detail: string) => `Error: ${detail}`,
-    STALE_STATE_RECOVERED: () => "Leftover network setting from a previous session cleaned up",
+    STALE_STATE_RECOVERED: (detail: string) =>
+      detail === "system-wide"
+        ? "Windows rules left from a previous session found; system-wide mode stays on"
+        : "Leftover network setting from a previous session cleaned up",
     DNS_FALLBACK: () => "Encrypted DNS didn't answer, switched to a backup provider",
     DISCORD_RELAUNCHED: () => "Discord restarted",
     DISCORD_NOT_FOUND: () => "Discord not found",
@@ -403,12 +415,10 @@ export const en: Messages = {
     NETWORK_REPAIRED: () => "Network settings repaired",
     DNS_SERVER_LISTENING: (detail: string) => `Local DNS server ready (${detail})`,
     FORWARDER_LISTENING: (detail: string) => `App forwarder ready (${detail})`,
-    SYSTEM_DNS_SET: () => "Windows DNS setting now points at this app",
-    SYSTEM_DNS_RESTORED: (detail: string) =>
-      detail === "kept-external-change"
-        ? "Windows DNS setting restored (a change another program made meanwhile was kept)"
-        : "Windows DNS setting restored",
-    ELEVATION_DECLINED: () => "Admin permission not given; DNS setting unchanged",
+    NAME_RULES_SET: (detail: string) => `Name-resolution rules added to Windows (${detail} addresses)`,
+    NAME_RULES_REMOVED: () => "Name-resolution rules deleted from Windows",
+    NAME_RULES_MISSING: () => "System-wide mode is on but its Windows rules are gone; apply the list again",
+    ELEVATION_DECLINED: () => "Admin permission not given; nothing changed in Windows",
   },
 
   units: {

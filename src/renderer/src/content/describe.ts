@@ -68,7 +68,9 @@ export function describeLog(t: Messages, entry: LogEntry): string {
     case "DNS_SERVER_LISTENING":
     case "FORWARDER_LISTENING":
       return render(detail || "?");
-    case "SYSTEM_DNS_RESTORED":
+    case "NAME_RULES_SET":
+      return render(detail || "?");
+    case "STALE_STATE_RECOVERED":
       return render(detail);
     default:
       return detail ? `${render(detail)} · ${detail}` : render(detail);

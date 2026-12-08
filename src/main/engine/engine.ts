@@ -52,7 +52,7 @@ export interface SystemWideConfig {
 }
 
 export type SystemWideStart =
-  | { ok: true; /** ::1 is served too, so IPv6 DNS may point at it. */ ipv6: boolean }
+  | { ok: true }
   | { ok: false; errorCode: Extract<SystemWideErrorCode, "DNS_PORT_UNAVAILABLE" | "FORWARDER_PORT_UNAVAILABLE"> };
 
 /** Test hooks: where the DNS server and the forwarder listen, and where the forwarder connects. */
@@ -127,8 +127,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   #generation = 0;
   #lastWorkingProfile: BypassProfile | null = null;
   #transition: Promise<unknown> = Promise.resolve();
-  /** Windows DNS points at the local DNS server (owned by the app, reported in the status). */
-  #systemWideEnabled = false;
+  /** Mode on/off and the domains the Windows rules cover (owned by the app, reported in the status). */
+  #systemWideState: { enabled: boolean; appliedDomains: string[] } = { enabled: false, appliedDomains: [] };
   #systemWide: SystemWideRuntime | null = null;
   /** Runs only while connected: app domains are redirected to it only then. */
   #forwarder: SniForwarder | null = null;
@@ -155,7 +155,8 @@ export class Engine extends EventEmitter<EngineEvents> {
       stats: this.#stats(),
       errorCode: this.#errorCode,
       systemWide: {
-        enabled: this.#systemWideEnabled,
+        enabled: this.#systemWideState.enabled,
+        appliedDomains: [...this.#systemWideState.appliedDomains],
         dnsServerRunning: this.#systemWide?.dns.listening ?? false,
         forwarderRunning: this.#forwarder?.listening ?? false,
       },
@@ -178,17 +179,24 @@ export class Engine extends EventEmitter<EngineEvents> {
     };
   }
 
-  /** Records whether Windows DNS points at us (the app owns that switch). */
-  setSystemWideEnabled(enabled: boolean): void {
-    if (enabled === this.#systemWideEnabled) return;
-    this.#systemWideEnabled = enabled;
+  /** Records the mode and what the Windows rules cover (the app owns both). */
+  setSystemWideState(state: { enabled: boolean; appliedDomains: readonly string[] }): void {
+    const current = this.#systemWideState;
+    if (
+      state.enabled === current.enabled &&
+      state.appliedDomains.length === current.appliedDomains.length &&
+      state.appliedDomains.every((domain, i) => domain === current.appliedDomains[i])
+    ) {
+      return;
+    }
+    this.#systemWideState = { enabled: state.enabled, appliedDomains: [...state.appliedDomains] };
     this.#emitStatus();
   }
 
   /**
-   * Starts the local DNS server (a plain DoH relay until connected). With
+   * Starts the local DNS server (real answers until connected). With
    * requireForwarder the forwarder ports are checked too, so enabling fails
-   * before Windows DNS is touched; it then runs only while connected.
+   * before Windows is touched; the forwarder then runs only while connected.
    */
   startSystemWide(config: SystemWideConfig, options: { requireForwarder: boolean }): Promise<SystemWideStart> {
     return this.#enqueue(async (): Promise<SystemWideStart> => {
@@ -196,7 +204,7 @@ export class Engine extends EventEmitter<EngineEvents> {
         this.#systemWide.resolver.setProvider(config.dnsProvider);
         this.#systemWide.matcher = new DomainMatcher(config.domains);
         this.#systemWide.dns.clearCache();
-        return { ok: true, ipv6: this.#servesIpv6() };
+        return { ok: true };
       }
       const network = this.#systemWideNetwork;
       const resolver = this.#createSystemResolver(config.dnsProvider);
@@ -226,7 +234,7 @@ export class Engine extends EventEmitter<EngineEvents> {
           return { ok: false, errorCode: "FORWARDER_PORT_UNAVAILABLE" };
         }
       } else if (options.requireForwarder) {
-        // A silent probe: it only proves the ports are free before Windows DNS is touched.
+        // A silent probe: it only proves the ports are free before Windows is touched.
         const probe = this.#newForwarder(noopLog);
         try {
           await probe.listen();
@@ -239,7 +247,7 @@ export class Engine extends EventEmitter<EngineEvents> {
         }
       }
       this.#emitStatus();
-      return { ok: true, ipv6: this.#servesIpv6() };
+      return { ok: true };
     });
   }
 
@@ -442,10 +450,6 @@ export class Engine extends EventEmitter<EngineEvents> {
       matcher: this.#systemWide?.matcher ?? EMPTY_MATCHER,
       redirectTo: forwarder?.listening ? forwarder.host : null,
     };
-  }
-
-  #servesIpv6(): boolean {
-    return this.#systemWide?.dns.boundAddresses.some((bound) => bound.address === "::1") ?? false;
   }
 
   #newForwarder(log: LogFn = this.#log): SniForwarder {

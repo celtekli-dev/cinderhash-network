@@ -18,10 +18,18 @@ export interface TrafficStats {
   bytesDown: number;
 }
 
-/** System-wide mode: Windows DNS points at the local DNS server, app domains go through the SNI forwarder. */
+/**
+ * System-wide mode: Windows name-resolution rules (NRPT) send only the listed
+ * app domains to the local DNS server; while connected they go through the SNI forwarder.
+ */
 export interface SystemWideStatus {
-  /** Windows DNS currently points at the local DNS server. */
+  /** The mode is on (the app keeps its local DNS server running for the listed domains). */
   enabled: boolean;
+  /**
+   * Domains the installed Windows rules cover ([] = none installed). When this
+   * differs from the list in the settings, the change waits for applySystemWideDomains().
+   */
+  appliedDomains: string[];
   /** The local DNS server (127.0.0.1:53) is answering. */
   dnsServerRunning: boolean;
   /** The SNI forwarder is up; app domains are redirected to it (only while connected). */
@@ -46,17 +54,21 @@ export interface EngineStatus {
 export type EngineErrorCode =
   "PORT_UNAVAILABLE" | "SYSTEM_PROXY_FAILED" | "NO_WORKING_PROFILE" | "NO_INTERNET" | "UNKNOWN";
 
-/** Error codes of enableSystemWide()/disableSystemWide() (and of repair/uninstall when DNS is involved). */
+/**
+ * Error codes of enable/apply/disableSystemWide() (and of repair/uninstall when
+ * the name-resolution rules are involved).
+ */
 export type SystemWideErrorCode =
   /** The user said no to the Windows administrator prompt; nothing was changed. */
   | "ELEVATION_DECLINED"
-  /** 127.0.0.1:53 is taken by another program; the DNS setting was not touched. */
+  /** 127.0.0.1:53 is taken by another program; Windows was not touched. */
   | "DNS_PORT_UNAVAILABLE"
-  /** 127.66.77.1:443 is taken; the DNS setting was not touched. */
+  /** 127.66.77.1:443 is taken; Windows was not touched. */
   | "FORWARDER_PORT_UNAVAILABLE"
-  /** No connected (non-virtual) network adapter to configure. */
-  | "NO_NETWORK_ADAPTER"
-  /** Windows refused or did not apply the DNS change. */
+  /**
+   * Windows refused or did not apply the name-resolution rules, or Group Policy
+   * rules override local ones (then nothing is changed).
+   */
   | "SYSTEM_DNS_FAILED"
   /** Not on Windows. */
   | "UNSUPPORTED";
@@ -65,15 +77,14 @@ export const SYSTEM_WIDE_ERROR_CODES: readonly SystemWideErrorCode[] = [
   "ELEVATION_DECLINED",
   "DNS_PORT_UNAVAILABLE",
   "FORWARDER_PORT_UNAVAILABLE",
-  "NO_NETWORK_ADAPTER",
   "SYSTEM_DNS_FAILED",
   "UNSUPPORTED",
 ];
 
 export interface SystemWideSettings {
   /**
-   * True while Windows DNS points at the local DNS server. Owned by the main
-   * process: it changes only through enableSystemWide()/disableSystemWide();
+   * True while the mode is on. Owned by the main process: it changes only
+   * through enableSystemWide()/disableSystemWide() (and repair/uninstall);
    * a value sent with updateSettings() is ignored.
    */
   enabled: boolean;
@@ -173,19 +184,26 @@ export interface CinderhashApi {
   launchDiscord(): Promise<ActionResult>;
 
   /**
-   * Turns system-wide mode on: starts the local DNS server, then points every
-   * connected adapter's DNS at it (one Windows administrator prompt).
+   * Turns system-wide mode on: starts the local DNS server, then adds Windows
+   * name-resolution rules that send only the listed app domains to it (one
+   * Windows administrator prompt; none when the list is empty).
    * errorCode: a SystemWideErrorCode.
    */
   enableSystemWide(): Promise<ActionResult>;
 
-  /** Restores the saved DNS configuration (one administrator prompt), then stops the DNS server. */
+  /**
+   * Rewrites the rules for the current app domain list after it was edited
+   * while the mode is on (one administrator prompt). No-op when nothing is pending.
+   */
+  applySystemWideDomains(): Promise<ActionResult>;
+
+  /** Removes the app's rules (one administrator prompt), then stops the DNS server. */
   disableSystemWide(): Promise<ActionResult>;
 
   /**
-   * Restores the system proxy (and the DNS setting, when system-wide mode changed it)
-   * to what it was before the app touched it. Safe to call anytime.
-   * errorCode "ELEVATION_DECLINED" when the DNS part needed an administrator prompt that was refused.
+   * Restores the system proxy to what it was before the app touched it and
+   * removes the app's name-resolution rules (turning system-wide mode off). Safe to call anytime.
+   * errorCode "ELEVATION_DECLINED" when removing the rules needed an administrator prompt that was refused.
    */
   repairNetwork(): Promise<ActionResult>;
 
@@ -217,6 +235,7 @@ export const IPC = {
   runDiagnostics: "engine:diagnostics",
   launchDiscord: "app:launch-discord",
   enableSystemWide: "system-wide:enable",
+  applySystemWideDomains: "system-wide:apply",
   disableSystemWide: "system-wide:disable",
   repairNetwork: "app:repair-network",
   uninstall: "app:uninstall",
@@ -239,7 +258,7 @@ export const LOG_CODES = [
   "SYSTEM_PROXY_RESTORED",
   "ENGINE_STOPPED",
   "ENGINE_ERROR", // detail: EngineErrorCode
-  "STALE_STATE_RECOVERED",
+  "STALE_STATE_RECOVERED", // detail: "system-wide" when rules of a previous session were adopted
   "DNS_FALLBACK",
   "DISCORD_RELAUNCHED",
   "DISCORD_NOT_FOUND",
@@ -248,8 +267,9 @@ export const LOG_CODES = [
   "NETWORK_REPAIRED",
   "DNS_SERVER_LISTENING", // detail: bound addresses
   "FORWARDER_LISTENING", // detail: address
-  "SYSTEM_DNS_SET",
-  "SYSTEM_DNS_RESTORED", // detail: "kept-external-change" when someone else changed it meanwhile
+  "NAME_RULES_SET", // detail: number of domains
+  "NAME_RULES_REMOVED",
+  "NAME_RULES_MISSING", // the mode is on but Windows no longer has the app's rules
   "ELEVATION_DECLINED",
 ] as const;
 export type LogCode = (typeof LOG_CODES)[number];
