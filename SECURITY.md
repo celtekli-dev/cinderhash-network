@@ -51,7 +51,7 @@ You can expect a first response within 7 days.
   - **Discord update relay.** Discord's updater only negotiates TLS 1.2, and blocking
     equipment can reset that handshake on the server certificate (sent unencrypted in
     TLS 1.2), which no first-packet trick avoids. While connected with the mode on,
-    a relay listens on `127.0.0.1:18970` (an OS-assigned port if that one is taken):
+    a relay listens on `127.0.0.1` at a fresh OS-assigned port every session (never a fixed, guessable one):
     - Plain HTTP on loopback, because Discord accepts an `http://` update endpoint and
       the alternative would be installing a certificate, which this app never does.
     - Only `GET` and `HEAD`. The `Host` header must be `127.0.0.1:<port>` or

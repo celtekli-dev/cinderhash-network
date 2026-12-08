@@ -43,7 +43,7 @@ without touching your adapters' DNS settings:
    TLS 1.2 handshake when it sees the server's certificate, which TLS 1.2 sends
    unencrypted. Splitting the first packet cannot fix that. So while you are connected
    with the mode on, the app also runs a small update relay on
-   `http://127.0.0.1:18970/` and adds one line (`NEW_UPDATE_ENDPOINT`) to Discord's
+   a per-session loopback port (`http://127.0.0.1:<port>/`) and adds one line (`NEW_UPDATE_ENDPOINT`) to Discord's
    own `settings.json` (stable, PTB and Canary, whichever exist). Discord then asks the
    relay for its update list. The relay fetches it from `updates.discord.com` over
    TLS 1.3 (normal certificate check, first packet fragmented), points the download
@@ -159,7 +159,7 @@ Arada bir VPN sunucusu yoktur: trafiğiniz bilgisayarınızdan doğrudan siteye 
   4. Discord'un güncelleyicisi yalnızca TLS 1.2 konuşur. Bazı engelleme cihazları,
      TLS 1.2'de şifresiz gelen sunucu sertifikasını görünce bağlantıyı keser; ilk paketi
      parçalamak bunu çözemez. Bu yüzden mod açıkken bağlandığınızda uygulama
-     `http://127.0.0.1:18970/` üzerinde küçük bir güncelleme aktarıcısı da çalıştırır ve
+     her oturumda değişen bir yerel portta (`http://127.0.0.1:<port>/`) küçük bir güncelleme aktarıcısı da çalıştırır ve
      Discord'un kendi `settings.json` dosyasına (stable, PTB ve Canary; hangisi kuruluysa)
      tek bir satır (`NEW_UPDATE_ENDPOINT`) ekler. Discord güncelleme listesini aktarıcıdan
      ister; aktarıcı listeyi `updates.discord.com`'dan TLS 1.3 ile (sertifika normal

@@ -28,8 +28,11 @@ import { connectUpstream } from "./upstream";
  */
 
 export const UPDATE_RELAY_HOST = "127.0.0.1";
-/** Fixed so Discord's settings rarely change; another port is used when it is taken. */
-export const UPDATE_RELAY_PORT = 18970;
+/**
+ * 0 = a fresh OS-assigned port every session. A fixed, well-known port would let
+ * another local account pre-bind it and serve its own manifest after a crash.
+ */
+export const UPDATE_RELAY_PORT = 0;
 /** Discord's default NEW_UPDATE_ENDPOINT host. */
 export const DISCORD_UPDATE_HOST = "updates.discord.com";
 export const DOWNLOAD_PREFIX = "/_dl/";
@@ -236,7 +239,7 @@ export interface UpdateRelayOptions {
   getProfile: () => BypassProfile;
   log?: LogFn;
   host?: string;
-  /** UPDATE_RELAY_PORT in production; 0 = OS-assigned (tests). */
+  /** Defaults to UPDATE_RELAY_PORT (OS-assigned). */
   port?: number;
   // Test hooks.
   upstreamPort?: number;
