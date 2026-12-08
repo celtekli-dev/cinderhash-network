@@ -6,6 +6,19 @@ server in the middle: your traffic still goes straight from your PC to the site.
 
 > No accounts. No telemetry. Nothing is stored except your local settings.
 
+## Download
+
+Get the latest **Setup** (installer) or **Portable** build from the
+[Releases page](https://github.com/celtekli-dev/cinderhash-network/releases/latest).
+Requires 64-bit Windows 10 (1903+) or Windows 11. Nothing else needs to be installed.
+
+1. Run the app and press **Connect**.
+2. For desktop Discord, turn on **System-wide mode** in Settings and approve the Windows prompt.
+3. Press **Restart Discord** on the home screen.
+
+The builds are not code-signed yet, so Windows SmartScreen shows a warning on first
+run (More info → Run anyway). Verify the file against `SHA256SUMS.txt` in the release.
+
 ## How it works
 
 | Layer              | What the app does                                                                                                                                                   |
@@ -134,6 +147,19 @@ engeli ve SNI tabanlı derin paket incelemesi (DPI) ile kapatılmış siteleri a
 Arada bir VPN sunucusu yoktur: trafiğiniz bilgisayarınızdan doğrudan siteye gider.
 
 > Hesap yok. Takip yok. Yerel ayarlarınız dışında hiçbir şey saklanmaz.
+
+## İndir
+
+En güncel **Setup** (kurulum) veya **Portable** (taşınabilir) sürümü
+[Releases sayfasından](https://github.com/celtekli-dev/cinderhash-network/releases/latest) indirin.
+64 bit Windows 10 (1903+) veya Windows 11 gerekir. Başka bir şey kurmanız gerekmez.
+
+1. Uygulamayı açın ve **Bağlan**a basın.
+2. Masaüstü Discord için Ayarlar’dan **Sistem geneli mod**u açın ve Windows izin penceresini onaylayın.
+3. Ana ekrandan **Discord’u yeniden başlat**a basın.
+
+Dosyalar henüz imzalı değildir; Windows SmartScreen ilk açılışta uyarı gösterir
+(Ek bilgi → Yine de çalıştır). İndirdiğiniz dosyayı sürümdeki `SHA256SUMS.txt` ile doğrulayın.
 
 ## Nasıl çalışır
 

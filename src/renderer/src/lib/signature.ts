@@ -4,7 +4,7 @@ const ART = String.raw`
        /(  ,
       ( )\ )      Cinderhash Network
      (  ,' ) )    no telemetry · nothing collected · nothing stored
-      \  '' /     built by Cinderhash  →  https://github.com/cinderhash
+      \  '' /     built by Cinderhash  →  https://github.com/celtekli-dev/cinderhash-network
        '---'
 `;
 

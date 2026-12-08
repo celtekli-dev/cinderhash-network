@@ -1,6 +1,6 @@
 /* TEAM */
 Built by: Cinderhash
-Site: https://github.com/cinderhash
+Site: https://github.com/celtekli-dev/cinderhash-network
 Location: Türkiye
 
 /* APP */

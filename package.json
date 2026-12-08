@@ -5,6 +5,14 @@
   "description": "Driverless DPI-bypass and encrypted DNS client for Windows. No telemetry, no data collection.",
   "author": "Cinderhash",
   "license": "MIT",
+  "homepage": "https://github.com/celtekli-dev/cinderhash-network",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/celtekli-dev/cinderhash-network.git"
+  },
+  "bugs": {
+    "url": "https://github.com/celtekli-dev/cinderhash-network/issues"
+  },
   "private": true,
   "type": "module",
   "main": "./out/main/index.js",

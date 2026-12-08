@@ -8,7 +8,7 @@ import { useTour } from "@/features/tour/tour-provider";
 import { api } from "@/lib/api";
 import { ActivityLog } from "./activity-log";
 
-const CINDERHASH_URL = "https://github.com/cinderhash";
+const CINDERHASH_URL = "https://github.com/celtekli-dev/cinderhash-network";
 
 export function AboutScreen() {
   const { t } = useI18n();
