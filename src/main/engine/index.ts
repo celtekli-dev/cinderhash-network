@@ -1,4 +1,12 @@
-export { Engine, type EngineConfig, type EngineOptions, type ManagedResolver } from "./engine";
+export {
+  Engine,
+  type EngineConfig,
+  type EngineOptions,
+  type ManagedResolver,
+  type SystemResolver,
+  type SystemWideConfig,
+  type SystemWideNetwork,
+} from "./engine";
 export { LogBook } from "./log-book";
 export { DohResolver, DOH_PROVIDERS } from "./doh-resolver";
 export { ProxyServer, DEFAULT_PROXY_PORT } from "./proxy-server";
@@ -9,3 +17,8 @@ export { SystemProxyController, JsonFileStateStore, type ProxyBackend } from "./
 export { WindowsProxyBackend } from "./windows-proxy-backend";
 export { pacUrl, buildPacScript, isOwnPacUrl } from "./pac";
 export { BYPASS_PROFILES, type BypassProfile } from "./types";
+export { LocalDnsServer, DEFAULT_DNS_ADDRESSES, DNS_PORT } from "./dns-server";
+export { SniForwarder, FORWARDER_HOST } from "./sni-forwarder";
+export { DomainMatcher } from "./domain-matcher";
+export { SystemDnsController, JsonFileDnsStateStore, SYSTEM_WIDE_DNS, type DnsBackend } from "./system-dns";
+export { WindowsDnsBackend } from "./windows-dns-backend";

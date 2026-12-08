@@ -1,9 +1,12 @@
-import { RefreshCw } from "lucide-react";
+import { ArrowRight, RefreshCw } from "lucide-react";
 import { useEffect, useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/content/i18n";
 import { describeError } from "@/content/describe";
+import { Tooltip } from "@/components/ui/tooltip";
 import { useEngine } from "@/features/engine/engine-provider";
+import { SYSTEM_WIDE_FOCUS_TARGET } from "@/features/settings/system-wide-section";
+import { useNavigation } from "@/features/shell/navigation";
 import { api } from "@/lib/api";
 import { useAsyncAction } from "@/lib/use-async-action";
 
@@ -11,7 +14,8 @@ type Outcome = { ok: true } | { ok: false; code: string | null };
 
 export function DiscordAction() {
   const { t } = useI18n();
-  const { view, appInfo } = useEngine();
+  const { view, appInfo, status } = useEngine();
+  const { navigate } = useNavigation();
   const [outcome, setOutcome] = useState<Outcome | null>(null);
   const descId = useId();
   const launch = useAsyncAction(() => api().launchDiscord());
@@ -65,6 +69,29 @@ export function DiscordAction() {
       <p id={descId} className="text-[12px] leading-snug text-muted">
         {t.discord.description}
       </p>
+      {status.systemWide.enabled ? (
+        <p className="flex items-center gap-2 text-[12px] leading-snug text-mint">
+          <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-mint" />
+          {connected ? t.discord.systemWideOn : t.discord.systemWideOnIdle}
+        </p>
+      ) : (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] leading-snug text-muted">
+          <span>{t.discord.systemWideOff}</span>
+          <Tooltip content={t.discord.systemWideOpenHint}>
+            {(trigger) => (
+              <button
+                type="button"
+                {...trigger}
+                onClick={() => navigate("settings", SYSTEM_WIDE_FOCUS_TARGET)}
+                className="inline-flex items-center gap-1 rounded-md font-medium text-ember hover:underline"
+              >
+                {t.discord.systemWideOpen}
+                <ArrowRight aria-hidden="true" size={13} />
+              </button>
+            )}
+          </Tooltip>
+        </p>
+      )}
     </section>
   );
 }

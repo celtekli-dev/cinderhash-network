@@ -1,6 +1,6 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { DnsProviderId, LogCode } from "@shared/ipc";
-import { DNS_TYPE_A, DNS_TYPE_AAAA } from "../src/main/engine/dns-wire";
+import { decodeResponse, DNS_TYPE_A, DNS_TYPE_AAAA, encodeQuery } from "../src/main/engine/dns-wire";
 import { DnsLookupError, DohResolver, isLocalName, type DohProvider } from "../src/main/engine/doh-resolver";
 import { startDohServer, type Zone } from "./helpers/dns-server";
 import { createSelfSignedCertificate } from "./helpers/self-signed";
@@ -49,7 +49,10 @@ describe("DohResolver", () => {
       systemLookup,
       log: (_level, code) => logs.push(code),
       timeoutMs: 1000,
-      hedgeDelayMs: 50,
+      // Hedging off by default: under parallel test load the first TLS handshake can take longer
+      // than a short hedge delay, and the duplicate request would then be counted by the fake
+      // server (even after the test ended). Only the hedging test sets a short delay.
+      hedgeDelayMs: 10_000,
       ...overrides,
     });
     resolvers.push(resolver);
@@ -121,7 +124,7 @@ describe("DohResolver", () => {
 
   it("hedges to the next endpoint when the first one is dead", async () => {
     // 127.0.0.2 is loopback too, but nothing listens there.
-    const resolver = create({ providers: providers(["127.0.0.2", "127.0.0.1"]) });
+    const resolver = create({ providers: providers(["127.0.0.2", "127.0.0.1"]), hedgeDelayMs: 50 });
     const started = Date.now();
     await expect(resolver.resolve("b.example")).resolves.toHaveLength(2);
     expect(Date.now() - started).toBeLessThan(1500);
@@ -140,6 +143,29 @@ describe("DohResolver", () => {
   it("times out a hanging provider and falls back", async () => {
     const resolver = create({ timeoutMs: 200 });
     await expect(resolver.resolve("slow.example")).resolves.toEqual([{ address: "198.51.100.7", family: 4 }]);
+  });
+
+  describe("query (raw relay for the local DNS server)", () => {
+    it("sends the message with ID 0 and returns the raw answer, any rcode included", async () => {
+      const resolver = create();
+      const message = encodeQuery("a.example", DNS_TYPE_A);
+      message.writeUInt16BE(0x7777, 0);
+      const answer = decodeResponse(await resolver.query(message));
+      expect(answer.id).toBe(0);
+      expect(answer.answers).toHaveLength(2);
+      const nx = decodeResponse(await resolver.query(encodeQuery("nx.example", DNS_TYPE_A)));
+      expect(nx.rcode).toBe(3);
+      expect(systemLookup).not.toHaveBeenCalled();
+    });
+
+    it("never falls back to the system resolver and fails fast during the cool-down", async () => {
+      const resolver = create({ providers: providers(["127.0.0.2"]), timeoutMs: 300 });
+      await expect(resolver.query(encodeQuery("f.example", DNS_TYPE_A))).rejects.toThrow();
+      const started = Date.now();
+      await expect(resolver.query(encodeQuery("g.example", DNS_TYPE_A))).rejects.toThrow(/cooling/);
+      expect(Date.now() - started).toBeLessThan(50);
+      expect(systemLookup).not.toHaveBeenCalled();
+    });
   });
 
   it("rejects certificates that do not match the provider name", async () => {

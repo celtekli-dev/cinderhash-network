@@ -18,6 +18,16 @@ export interface TrafficStats {
   bytesDown: number;
 }
 
+/** System-wide mode: Windows DNS points at the local DNS server, app domains go through the SNI forwarder. */
+export interface SystemWideStatus {
+  /** Windows DNS currently points at the local DNS server. */
+  enabled: boolean;
+  /** The local DNS server (127.0.0.1:53) is answering. */
+  dnsServerRunning: boolean;
+  /** The SNI forwarder is up; app domains are redirected to it (only while connected). */
+  forwarderRunning: boolean;
+}
+
 export interface EngineStatus {
   state: ConnectionState;
   /** Profile actually in use (never "auto" once connected). */
@@ -26,17 +36,52 @@ export interface EngineStatus {
   port: number | null;
   /** Epoch ms of the moment the state became "connected". */
   connectedAt: number | null;
+  /** Proxy and forwarder traffic together. */
   stats: TrafficStats;
   /** Stable machine-readable error code; UI maps it to localized text. */
   errorCode: EngineErrorCode | null;
+  systemWide: SystemWideStatus;
 }
 
 export type EngineErrorCode =
-  | "PORT_UNAVAILABLE"
-  | "SYSTEM_PROXY_FAILED"
-  | "NO_WORKING_PROFILE"
-  | "NO_INTERNET"
-  | "UNKNOWN";
+  "PORT_UNAVAILABLE" | "SYSTEM_PROXY_FAILED" | "NO_WORKING_PROFILE" | "NO_INTERNET" | "UNKNOWN";
+
+/** Error codes of enableSystemWide()/disableSystemWide() (and of repair/uninstall when DNS is involved). */
+export type SystemWideErrorCode =
+  /** The user said no to the Windows administrator prompt; nothing was changed. */
+  | "ELEVATION_DECLINED"
+  /** 127.0.0.1:53 is taken by another program; the DNS setting was not touched. */
+  | "DNS_PORT_UNAVAILABLE"
+  /** 127.66.77.1:443 is taken; the DNS setting was not touched. */
+  | "FORWARDER_PORT_UNAVAILABLE"
+  /** No connected (non-virtual) network adapter to configure. */
+  | "NO_NETWORK_ADAPTER"
+  /** Windows refused or did not apply the DNS change. */
+  | "SYSTEM_DNS_FAILED"
+  /** Not on Windows. */
+  | "UNSUPPORTED";
+
+export const SYSTEM_WIDE_ERROR_CODES: readonly SystemWideErrorCode[] = [
+  "ELEVATION_DECLINED",
+  "DNS_PORT_UNAVAILABLE",
+  "FORWARDER_PORT_UNAVAILABLE",
+  "NO_NETWORK_ADAPTER",
+  "SYSTEM_DNS_FAILED",
+  "UNSUPPORTED",
+];
+
+export interface SystemWideSettings {
+  /**
+   * True while Windows DNS points at the local DNS server. Owned by the main
+   * process: it changes only through enableSystemWide()/disableSystemWide();
+   * a value sent with updateSettings() is ignored.
+   */
+  enabled: boolean;
+  /** Built-in app domain lists (see src/shared/app-domains.ts). */
+  presets: { discord: boolean; roblox: boolean };
+  /** Extra hostnames (normalized, lowercase, max 100); each covers its subdomains. */
+  customDomains: string[];
+}
 
 export interface Settings {
   profile: ProfileId;
@@ -53,6 +98,7 @@ export interface Settings {
   language: "tr" | "en";
   /** False until the first-run tour has been finished or skipped. */
   onboardingDone: boolean;
+  systemWide: SystemWideSettings;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -65,6 +111,7 @@ export const DEFAULT_SETTINGS: Settings = {
   soundVolume: 0.6,
   language: "tr",
   onboardingDone: false,
+  systemWide: { enabled: false, presets: { discord: true, roblox: true }, customDomains: [] },
 };
 
 export interface DiagnosticTarget {
@@ -119,10 +166,27 @@ export interface CinderhashApi {
   /** Tests well-known targets directly and through the engine. */
   runDiagnostics(): Promise<DiagnosticResult[]>;
 
-  /** Restarts Discord so it routes through the local proxy. Requires connected state. */
+  /**
+   * Restarts Discord. Requires connected state. With system-wide mode on it is
+   * started normally (DNS already routes it); otherwise with the local proxy as argument.
+   */
   launchDiscord(): Promise<ActionResult>;
 
-  /** Restores the system proxy to what it was before the app touched it. Safe to call anytime. */
+  /**
+   * Turns system-wide mode on: starts the local DNS server, then points every
+   * connected adapter's DNS at it (one Windows administrator prompt).
+   * errorCode: a SystemWideErrorCode.
+   */
+  enableSystemWide(): Promise<ActionResult>;
+
+  /** Restores the saved DNS configuration (one administrator prompt), then stops the DNS server. */
+  disableSystemWide(): Promise<ActionResult>;
+
+  /**
+   * Restores the system proxy (and the DNS setting, when system-wide mode changed it)
+   * to what it was before the app touched it. Safe to call anytime.
+   * errorCode "ELEVATION_DECLINED" when the DNS part needed an administrator prompt that was refused.
+   */
   repairNetwork(): Promise<ActionResult>;
 
   /**
@@ -152,6 +216,8 @@ export const IPC = {
   updateSettings: "settings:update",
   runDiagnostics: "engine:diagnostics",
   launchDiscord: "app:launch-discord",
+  enableSystemWide: "system-wide:enable",
+  disableSystemWide: "system-wide:disable",
   repairNetwork: "app:repair-network",
   uninstall: "app:uninstall",
   getAppInfo: "app:info",
@@ -180,6 +246,11 @@ export const LOG_CODES = [
   "DIAGNOSTICS_DONE",
   "SETTINGS_SAVED",
   "NETWORK_REPAIRED",
+  "DNS_SERVER_LISTENING", // detail: bound addresses
+  "FORWARDER_LISTENING", // detail: address
+  "SYSTEM_DNS_SET",
+  "SYSTEM_DNS_RESTORED", // detail: "kept-external-change" when someone else changed it meanwhile
+  "ELEVATION_DECLINED",
 ] as const;
 export type LogCode = (typeof LOG_CODES)[number];
 

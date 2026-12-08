@@ -8,16 +8,27 @@ import type {
   EngineErrorCode,
   EngineStatus,
   ProfileId,
+  SystemWideErrorCode,
   TrafficStats,
 } from "@shared/ipc";
 import { BypassSocket } from "./bypass-socket";
 import { runDiagnostics } from "./diagnostics";
 import { DohResolver } from "./doh-resolver";
+import {
+  DEFAULT_DNS_ADDRESSES,
+  LocalDnsServer,
+  type DnsBindAddress,
+  type DnsPolicy,
+  type DnsTransport,
+} from "./dns-server";
+import { DomainMatcher } from "./domain-matcher";
 import { pacUrl } from "./pac";
 import { selectProfile, type ProbeFn } from "./profile-prober";
 import { DEFAULT_PROXY_PORT, PortUnavailableError, ProxyServer } from "./proxy-server";
+import { FORWARDER_HOST, SniForwarder } from "./sni-forwarder";
 import type { SystemProxyController } from "./system-proxy";
 import { probeTls } from "./tls-probe";
+import { sumStats } from "./tunnel-set";
 import { noopLog, type BypassProfile, type LogFn, type Resolver } from "./types";
 
 export interface EngineConfig {
@@ -31,6 +42,30 @@ export interface ManagedResolver extends Resolver {
   close(): void;
 }
 
+/** Resolver for system-wide mode: raw DNS relay for the local DNS server plus lookups for the forwarder. */
+export interface SystemResolver extends ManagedResolver, DnsTransport {}
+
+export interface SystemWideConfig {
+  /** App domains (normalized); each covers its subdomains. */
+  domains: readonly string[];
+  dnsProvider: DnsProviderId;
+}
+
+export type SystemWideStart =
+  | { ok: true; /** ::1 is served too, so IPv6 DNS may point at it. */ ipv6: boolean }
+  | { ok: false; errorCode: Extract<SystemWideErrorCode, "DNS_PORT_UNAVAILABLE" | "FORWARDER_PORT_UNAVAILABLE"> };
+
+/** Test hooks: where the DNS server and the forwarder listen, and where the forwarder connects. */
+export interface SystemWideNetwork {
+  dnsAddresses?: DnsBindAddress[];
+  dnsPort?: number;
+  forwarderHost?: string;
+  forwarderTlsPort?: number;
+  forwarderHttpPort?: number | null;
+  upstreamTlsPort?: number;
+  upstreamHttpPort?: number;
+}
+
 export interface EngineOptions {
   log?: LogFn;
   /** null = never touch the OS proxy settings (smoke tests, diagnostics-only runs). */
@@ -39,16 +74,25 @@ export interface EngineOptions {
   statusIntervalMs?: number;
   // Test hooks.
   createResolver?: (provider: DnsProviderId) => ManagedResolver;
+  createSystemResolver?: (provider: DnsProviderId) => SystemResolver;
+  systemWideNetwork?: SystemWideNetwork;
   probe?: ProbeFn;
   allowLoopbackTargets?: boolean;
 }
 
+interface SystemWideRuntime {
+  resolver: SystemResolver;
+  dns: LocalDnsServer;
+  matcher: DomainMatcher;
+}
+
 const EMPTY_STATS: TrafficStats = { totalConnections: 0, activeConnections: 0, bytesUp: 0, bytesDown: 0 };
+const EMPTY_MATCHER = new DomainMatcher([]);
 
 type EngineEvents = { status: [EngineStatus] };
 
 /** DoH sockets get the gentlest trick: plain TCP segmentation inside the SNI. */
-function defaultResolver(provider: DnsProviderId, log: LogFn): ManagedResolver {
+function defaultResolver(provider: DnsProviderId, log: LogFn): DohResolver {
   return new DohResolver({
     provider,
     log,
@@ -68,6 +112,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   readonly #createResolver: (provider: DnsProviderId) => ManagedResolver;
   readonly #probe: ProbeFn;
   readonly #allowLoopbackTargets: boolean;
+  readonly #createSystemResolver: (provider: DnsProviderId) => SystemResolver;
+  readonly #systemWideNetwork: SystemWideNetwork;
 
   #state: ConnectionState = "idle";
   #errorCode: EngineErrorCode | null = null;
@@ -81,6 +127,11 @@ export class Engine extends EventEmitter<EngineEvents> {
   #generation = 0;
   #lastWorkingProfile: BypassProfile | null = null;
   #transition: Promise<unknown> = Promise.resolve();
+  /** Windows DNS points at the local DNS server (owned by the app, reported in the status). */
+  #systemWideEnabled = false;
+  #systemWide: SystemWideRuntime | null = null;
+  /** Runs only while connected: app domains are redirected to it only then. */
+  #forwarder: SniForwarder | null = null;
 
   constructor(options: EngineOptions) {
     super();
@@ -91,6 +142,8 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.#createResolver = options.createResolver ?? ((provider) => defaultResolver(provider, this.#log));
     this.#probe = options.probe ?? probeTls;
     this.#allowLoopbackTargets = options.allowLoopbackTargets ?? false;
+    this.#createSystemResolver = options.createSystemResolver ?? ((provider) => defaultResolver(provider, this.#log));
+    this.#systemWideNetwork = options.systemWideNetwork ?? {};
   }
 
   getStatus(): EngineStatus {
@@ -99,9 +152,110 @@ export class Engine extends EventEmitter<EngineEvents> {
       activeProfile: this.#state === "connected" ? this.#activeProfile : null,
       port: this.#state === "connected" ? (this.#server?.port ?? null) : null,
       connectedAt: this.#state === "connected" ? this.#connectedAt : null,
-      stats: this.#server ? this.#server.stats() : { ...EMPTY_STATS },
+      stats: this.#stats(),
       errorCode: this.#errorCode,
+      systemWide: {
+        enabled: this.#systemWideEnabled,
+        dnsServerRunning: this.#systemWide?.dns.listening ?? false,
+        forwarderRunning: this.#forwarder?.listening ?? false,
+      },
     };
+  }
+
+  get systemWideRunning(): boolean {
+    return this.#systemWide !== null;
+  }
+
+  /** Where the local DNS server and the forwarder listen (diagnostics, smoke tests). */
+  get systemWideEndpoints(): {
+    dns: ReadonlyArray<{ address: string; port: number }>;
+    forwarder: { host: string; tls: number | null; http: number | null } | null;
+  } {
+    const forwarder = this.#forwarder;
+    return {
+      dns: this.#systemWide?.dns.boundAddresses ?? [],
+      forwarder: forwarder?.listening ? { host: forwarder.host, ...forwarder.ports } : null,
+    };
+  }
+
+  /** Records whether Windows DNS points at us (the app owns that switch). */
+  setSystemWideEnabled(enabled: boolean): void {
+    if (enabled === this.#systemWideEnabled) return;
+    this.#systemWideEnabled = enabled;
+    this.#emitStatus();
+  }
+
+  /**
+   * Starts the local DNS server (a plain DoH relay until connected). With
+   * requireForwarder the forwarder ports are checked too, so enabling fails
+   * before Windows DNS is touched; it then runs only while connected.
+   */
+  startSystemWide(config: SystemWideConfig, options: { requireForwarder: boolean }): Promise<SystemWideStart> {
+    return this.#enqueue(async (): Promise<SystemWideStart> => {
+      if (this.#systemWide) {
+        this.#systemWide.resolver.setProvider(config.dnsProvider);
+        this.#systemWide.matcher = new DomainMatcher(config.domains);
+        this.#systemWide.dns.clearCache();
+        return { ok: true, ipv6: this.#servesIpv6() };
+      }
+      const network = this.#systemWideNetwork;
+      const resolver = this.#createSystemResolver(config.dnsProvider);
+      const runtime: SystemWideRuntime = {
+        resolver,
+        matcher: new DomainMatcher(config.domains),
+        dns: new LocalDnsServer({
+          transport: resolver,
+          getPolicy: () => this.#dnsPolicy(),
+          addresses: network.dnsAddresses ?? [...DEFAULT_DNS_ADDRESSES],
+          port: network.dnsPort,
+          log: this.#log,
+        }),
+      };
+      try {
+        await runtime.dns.listen();
+      } catch {
+        resolver.close();
+        this.#log("error", "ENGINE_ERROR", "DNS_PORT_UNAVAILABLE");
+        return { ok: false, errorCode: "DNS_PORT_UNAVAILABLE" };
+      }
+      this.#systemWide = runtime;
+
+      if (this.#state === "connected") {
+        if (!(await this.#startForwarder()) && options.requireForwarder) {
+          await this.#closeSystemWide();
+          return { ok: false, errorCode: "FORWARDER_PORT_UNAVAILABLE" };
+        }
+      } else if (options.requireForwarder) {
+        // A silent probe: it only proves the ports are free before Windows DNS is touched.
+        const probe = this.#newForwarder(noopLog);
+        try {
+          await probe.listen();
+        } catch {
+          await this.#closeSystemWide();
+          this.#log("error", "ENGINE_ERROR", "FORWARDER_PORT_UNAVAILABLE");
+          return { ok: false, errorCode: "FORWARDER_PORT_UNAVAILABLE" };
+        } finally {
+          await probe.close();
+        }
+      }
+      this.#emitStatus();
+      return { ok: true, ipv6: this.#servesIpv6() };
+    });
+  }
+
+  /** Stops the forwarder and the local DNS server. */
+  stopSystemWide(): Promise<void> {
+    return this.#enqueue(async () => {
+      await this.#closeSystemWide();
+      this.#emitStatus();
+    });
+  }
+
+  /** Applies an app-domain list change at once. */
+  setSystemWideDomains(domains: readonly string[]): void {
+    if (!this.#systemWide) return;
+    this.#systemWide.matcher = new DomainMatcher(domains);
+    this.#systemWide.dns.clearCache();
   }
 
   get isConnected(): boolean {
@@ -132,6 +286,7 @@ export class Engine extends EventEmitter<EngineEvents> {
 
   /** Applies settings changes live; "auto" re-probes in the background while staying connected. */
   async updateConfig(config: EngineConfig): Promise<void> {
+    this.#systemWide?.resolver.setProvider(config.dnsProvider);
     if (!this.#resolver || this.#state !== "connected") return;
     this.#resolver.setProvider(config.dnsProvider);
     if (config.profile !== "auto") {
@@ -229,6 +384,12 @@ export class Engine extends EventEmitter<EngineEvents> {
       this.#log("success", "SYSTEM_PROXY_SET");
     }
 
+    // System-wide mode: desktop apps reach the forwarder through the local DNS server.
+    if (this.#systemWide) {
+      await this.#startForwarder();
+      if (superseded()) return { ok: false, errorCode: "CANCELLED" };
+    }
+
     this.#connectedAt = Date.now();
     this.#setState("connected", null);
     this.#startTicker();
@@ -264,6 +425,7 @@ export class Engine extends EventEmitter<EngineEvents> {
         this.#log("error", "ENGINE_ERROR", "SYSTEM_PROXY_FAILED");
       }
     }
+    await this.#stopForwarder();
     const server = this.#server;
     const resolver = this.#resolver;
     this.#server = null;
@@ -272,6 +434,75 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.#connectedAt = null;
     if (server) await server.close();
     resolver?.close();
+  }
+
+  #dnsPolicy(): DnsPolicy {
+    const forwarder = this.#forwarder;
+    return {
+      matcher: this.#systemWide?.matcher ?? EMPTY_MATCHER,
+      redirectTo: forwarder?.listening ? forwarder.host : null,
+    };
+  }
+
+  #servesIpv6(): boolean {
+    return this.#systemWide?.dns.boundAddresses.some((bound) => bound.address === "::1") ?? false;
+  }
+
+  #newForwarder(log: LogFn = this.#log): SniForwarder {
+    const network = this.#systemWideNetwork;
+    return new SniForwarder({
+      resolver: {
+        resolve: (hostname) => {
+          const runtime = this.#systemWide;
+          return runtime ? runtime.resolver.resolve(hostname) : Promise.reject(new Error("System-wide mode is off"));
+        },
+      },
+      isAllowed: (hostname) => this.#systemWide?.matcher.matches(hostname) ?? false,
+      getProfile: () => this.#activeProfile ?? "balanced",
+      log,
+      host: network.forwarderHost ?? FORWARDER_HOST,
+      tlsPort: network.forwarderTlsPort,
+      httpPort: network.forwarderHttpPort,
+      upstreamTlsPort: network.upstreamTlsPort,
+      upstreamHttpPort: network.upstreamHttpPort,
+      allowLoopbackTargets: this.#allowLoopbackTargets,
+    });
+  }
+
+  /** false = the forwarder could not listen (the proxy keeps working; app domains stay plain relays). */
+  async #startForwarder(): Promise<boolean> {
+    if (this.#forwarder) return true;
+    const forwarder = this.#newForwarder();
+    try {
+      await forwarder.listen();
+    } catch {
+      this.#log("warn", "ENGINE_ERROR", "FORWARDER_PORT_UNAVAILABLE");
+      return false;
+    }
+    this.#forwarder = forwarder;
+    return true;
+  }
+
+  async #stopForwarder(): Promise<void> {
+    const forwarder = this.#forwarder;
+    this.#forwarder = null;
+    if (forwarder) await forwarder.close();
+  }
+
+  async #closeSystemWide(): Promise<void> {
+    await this.#stopForwarder();
+    const runtime = this.#systemWide;
+    this.#systemWide = null;
+    if (!runtime) return;
+    await runtime.dns.close();
+    runtime.resolver.close();
+  }
+
+  #stats(): TrafficStats {
+    const parts: TrafficStats[] = [];
+    if (this.#server) parts.push(this.#server.stats());
+    if (this.#forwarder) parts.push(this.#forwarder.stats());
+    return parts.length > 0 ? sumStats(...parts) : { ...EMPTY_STATS };
   }
 
   #enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -296,7 +527,7 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.#stopTicker();
     this.#ticker = setInterval(() => {
       if (this.#state !== "connected" || !this.#server) return;
-      const key = statsKey(this.#server.stats());
+      const key = statsKey(this.#stats());
       if (key !== this.#lastStatsKey) this.#emitStatus();
     }, this.#statusIntervalMs);
     this.#ticker.unref();

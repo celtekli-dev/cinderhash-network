@@ -14,6 +14,7 @@ import { useAsyncAction } from "@/lib/use-async-action";
 import { DnsPicker } from "./dns-picker";
 import { RowText, SettingsGroup, ToggleRow } from "./setting-parts";
 import { useSettings } from "./settings-provider";
+import { SystemWideSection } from "./system-wide-section";
 import { UninstallDialog } from "./uninstall-dialog";
 import { VolumeRow } from "./volume-row";
 
@@ -122,6 +123,8 @@ export function SettingsScreen() {
           />
         </div>
       </SettingsGroup>
+
+      <SystemWideSection />
 
       <SettingsGroup title={t.settings.groupSound}>
         <ToggleRow

@@ -245,21 +245,46 @@ export class DohResolver implements Resolver {
     return addresses;
   }
 
+  /**
+   * Sends a raw DNS message (a client's query, relayed by the local DNS server)
+   * over DoH and returns the raw answer. Any well-formed answer counts, SERVFAIL
+   * included, because it is the upstream's verdict on that name; only transport
+   * failures do. Never falls back to the system resolver: in system-wide mode
+   * the system resolver is the local DNS server itself.
+   */
+  async query(message: Buffer): Promise<Buffer> {
+    if (this.#closed) throw new Error("Resolver closed");
+    if (this.#now() < this.#dohDownUntil) throw new Error("DoH cooling down");
+    // RFC 8484 §4.1: ID 0 keeps the request cache-friendly; the caller restores its own ID.
+    const outgoing = Buffer.from(message);
+    outgoing.writeUInt16BE(0, 0);
+    try {
+      return (await this.#exchange(outgoing, () => true)).raw;
+    } catch (error) {
+      this.#dohDownUntil = this.#now() + DOH_COOLDOWN_MS;
+      throw error;
+    }
+  }
+
   async #queryDoh(host: string): Promise<{ addresses: ResolvedAddress[]; ttl: number }> {
-    const a = await this.#exchange(encodeQuery(host, DNS_TYPE_A));
+    const a = (await this.#exchange(encodeQuery(host, DNS_TYPE_A))).response;
     if (a.rcode === RCODE_NXDOMAIN) throw new DnsLookupError("Name not found");
     const v4 = extract(a, DNS_TYPE_A);
     if (v4.addresses.length > 0) return v4;
 
-    const aaaa = await this.#exchange(encodeQuery(host, DNS_TYPE_AAAA));
+    const aaaa = (await this.#exchange(encodeQuery(host, DNS_TYPE_AAAA))).response;
     if (aaaa.rcode === RCODE_NXDOMAIN) throw new DnsLookupError("Name not found");
     const v6 = extract(aaaa, DNS_TYPE_AAAA);
     if (v6.addresses.length > 0) return v6;
     throw new DnsLookupError("No address records");
   }
 
-  /** Hedged request: endpoints are started one after another, first good answer wins. */
-  #exchange(query: Buffer): Promise<DnsResponse> {
+  /** Hedged request: endpoints are started one after another, first acceptable answer wins. */
+  #exchange(
+    query: Buffer,
+    accept: (response: DnsResponse) => boolean = (response) =>
+      response.rcode === RCODE_NOERROR || response.rcode === RCODE_NXDOMAIN,
+  ): Promise<{ raw: Buffer; response: DnsResponse }> {
     if (this.#closed) return Promise.reject(new Error("Resolver closed"));
     const count = this.#endpoints.length;
     const order = Array.from({ length: count }, (_, i) => (this.#preferred + i) % count);
@@ -291,9 +316,16 @@ export class DohResolver implements Resolver {
         if (index === undefined || !endpoint) return;
         const controller = new AbortController();
         controllers.push(controller);
-        this.#post(endpoint, query, controller.signal).then((response) => {
+        this.#post(endpoint, query, controller.signal).then((raw) => {
           if (settled) return;
-          if (response.rcode !== RCODE_NOERROR && response.rcode !== RCODE_NXDOMAIN) {
+          let response: DnsResponse;
+          try {
+            response = decodeResponse(raw);
+          } catch {
+            onFailure();
+            return;
+          }
+          if (!accept(response)) {
             onFailure();
             return;
           }
@@ -301,7 +333,7 @@ export class DohResolver implements Resolver {
           // Do not abort the winner: its keep-alive socket goes back to the pool.
           controllers.splice(controllers.indexOf(controller), 1);
           finish();
-          resolve(response);
+          resolve({ raw, response });
         }, onFailure);
         timers.push(setTimeout(startNext, this.#hedgeDelayMs));
       };
@@ -309,7 +341,7 @@ export class DohResolver implements Resolver {
     });
   }
 
-  #post(endpoint: Endpoint, query: Buffer, signal: AbortSignal): Promise<DnsResponse> {
+  #post(endpoint: Endpoint, query: Buffer, signal: AbortSignal): Promise<Buffer> {
     return new Promise((resolve, reject) => {
       const request = https.request(
         {
@@ -339,13 +371,7 @@ export class DohResolver implements Resolver {
             if (size > MAX_RESPONSE_BYTES) request.destroy(new Error("DoH response too large"));
             else chunks.push(chunk);
           });
-          response.on("end", () => {
-            try {
-              resolve(decodeResponse(Buffer.concat(chunks)));
-            } catch (error) {
-              reject(error instanceof Error ? error : new Error(String(error)));
-            }
-          });
+          response.on("end", () => resolve(Buffer.concat(chunks)));
           response.on("error", reject);
         },
       );

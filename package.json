@@ -17,6 +17,7 @@
     "format": "prettier --write .",
     "test": "vitest run",
     "smoke": "node scripts/engine-smoke.mjs",
+    "smoke:system-wide": "node scripts/system-wide-smoke.mjs",
     "dist": "electron-vite build && electron-builder --win --x64"
   },
   "dependencies": {

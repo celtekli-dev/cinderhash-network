@@ -21,6 +21,7 @@ export const TOUR_STEPS: readonly TourStep[] = [
   { id: "discord", screen: "home", targets: ["discord"] },
   { id: "diagnostics", screen: "diagnostics", targets: ["diagnostics-intro", "diagnostics-run"] },
   { id: "handsFree", screen: "settings", targets: ["auto-connect", "launch-at-startup"] },
+  { id: "systemWide", screen: "settings", targets: ["system-wide"] },
   { id: "troubleshooting", screen: "settings", targets: ["repair", "uninstall"] },
   { id: "closing", screen: "home", targets: ["help"] },
 ];

@@ -13,6 +13,7 @@ import {
 } from "./http-head";
 import { buildPacScript, LOOPBACK_HOST, PAC_PATH } from "./pac";
 import { writeAsync, writePlan } from "./segment-writer";
+import { TunnelSet } from "./tunnel-set";
 import type { BypassProfile, Resolver } from "./types";
 import { connectUpstream, UpstreamError } from "./upstream";
 
@@ -33,12 +34,6 @@ export interface ProxyServerOptions {
   firstFlightWaitMs?: number;
 }
 
-interface Tunnel {
-  client: net.Socket;
-  upstream: net.Socket;
-  done: boolean;
-}
-
 export class PortUnavailableError extends Error {
   override name = "PortUnavailableError";
 }
@@ -56,10 +51,7 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
   #server: net.Server | null = null;
   #port: number | null = null;
   readonly #clients = new Set<net.Socket>();
-  readonly #tunnels = new Set<Tunnel>();
-  #totalConnections = 0;
-  #closedBytesUp = 0;
-  #closedBytesDown = 0;
+  readonly #tunnels: TunnelSet;
 
   constructor(options: ProxyServerOptions) {
     super();
@@ -73,6 +65,7 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
       connectTimeoutMs: options.connectTimeoutMs ?? 10_000,
       firstFlightWaitMs: options.firstFlightWaitMs ?? 1500,
     };
+    this.#tunnels = new TunnelSet(this.#options.idleTimeoutMs);
   }
 
   get port(): number | null {
@@ -106,24 +99,13 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
     this.#port = null;
     if (!server) return;
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
-    for (const tunnel of [...this.#tunnels]) this.#closeTunnel(tunnel);
+    this.#tunnels.closeAll();
     for (const client of [...this.#clients]) client.destroy();
     await closed;
   }
 
   stats(): TrafficStats {
-    let up = this.#closedBytesUp;
-    let down = this.#closedBytesDown;
-    for (const tunnel of this.#tunnels) {
-      up += tunnel.upstream.bytesWritten;
-      down += tunnel.upstream.bytesRead;
-    }
-    return {
-      totalConnections: this.#totalConnections,
-      activeConnections: this.#tunnels.size,
-      bytesUp: up,
-      bytesDown: down,
-    };
+    return this.#tunnels.stats();
   }
 
   #onClient(socket: net.Socket): void {
@@ -289,29 +271,7 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
   }
 
   #attach(client: net.Socket, upstream: net.Socket): void {
-    const tunnel: Tunnel = { client, upstream, done: false };
-    this.#tunnels.add(tunnel);
-    this.#totalConnections++;
-    const close = (): void => this.#closeTunnel(tunnel);
-    client.setTimeout(this.#options.idleTimeoutMs);
-    upstream.setTimeout(this.#options.idleTimeoutMs);
-    upstream.setKeepAlive(true, 30_000);
-    client.on("timeout", close);
-    upstream.on("timeout", close);
-    client.on("close", close);
-    upstream.on("close", close);
-    client.on("error", close);
-    upstream.on("error", close);
-  }
-
-  #closeTunnel(tunnel: Tunnel): void {
-    if (tunnel.done) return;
-    tunnel.done = true;
-    this.#tunnels.delete(tunnel);
-    this.#closedBytesUp += tunnel.upstream.bytesWritten;
-    this.#closedBytesDown += tunnel.upstream.bytesRead;
-    tunnel.client.destroy();
-    tunnel.upstream.destroy();
+    this.#tunnels.attach(client, upstream);
   }
 
   #servePac(client: net.Socket, headOnly: boolean): void {

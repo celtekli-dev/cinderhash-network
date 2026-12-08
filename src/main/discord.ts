@@ -29,9 +29,11 @@ export function findDiscordInstalls(
 /**
  * Squirrel launcher arguments. ",direct://" makes Chromium fall back to a
  * direct connection when our proxy is gone, so Discord keeps working after
- * the user disconnects or quits.
+ * the user disconnects or quits. port null = a plain start (system-wide mode:
+ * the local DNS server already routes every Discord process, updater included).
  */
-export function discordLaunchArgs(install: DiscordInstall, port: number): string[] {
+export function discordLaunchArgs(install: DiscordInstall, port: number | null): string[] {
+  if (port === null) return ["--processStart", install.exeName];
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("Invalid port");
   return [
     "--processStart",
@@ -55,8 +57,8 @@ function killProcess(exeName: string): Promise<void> {
   });
 }
 
-/** Closes the running client and starts it again routed through the local proxy. */
-export async function relaunchDiscord(install: DiscordInstall, port: number): Promise<void> {
+/** Closes the running client and starts it again, routed through the local proxy unless port is null. */
+export async function relaunchDiscord(install: DiscordInstall, port: number | null): Promise<void> {
   const args = discordLaunchArgs(install, port);
   await killProcess(install.exeName);
   await sleep(1500);

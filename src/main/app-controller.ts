@@ -1,6 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, Menu, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
+import { appDomainList } from "@shared/app-domains";
 import {
   IPC,
   type ActionResult,
@@ -9,14 +10,22 @@ import {
   type EngineStatus,
   type LogEntry,
   type Settings,
+  type SystemWideErrorCode,
 } from "@shared/ipc";
 import { loadAppIcon, trayImage } from "./app-icon";
 import { isSafeDataDir, scheduleDataRemoval, uninstallerPath } from "./cleanup-helper";
 import { findDiscordInstalls, relaunchDiscord } from "./discord";
-import { Engine, type EngineConfig } from "./engine/engine";
+import { Engine, type EngineConfig, type SystemWideConfig } from "./engine/engine";
 import { LogBook } from "./engine/log-book";
+import {
+  ElevationDeclinedError,
+  JsonFileDnsStateStore,
+  NoNetworkAdapterError,
+  SystemDnsController,
+} from "./engine/system-dns";
 import { JsonFileStateStore, SystemProxyController } from "./engine/system-proxy";
 import type { LogFn } from "./engine/types";
+import { WindowsDnsBackend } from "./engine/windows-dns-backend";
 import { WindowsProxyBackend } from "./engine/windows-proxy-backend";
 import { registerIpc, type IpcBackend } from "./ipc-handlers";
 import { createMainWindow } from "./main-window";
@@ -34,6 +43,16 @@ function engineConfig(settings: Settings): EngineConfig {
   return { profile: settings.profile, dnsProvider: settings.dnsProvider };
 }
 
+function systemWideConfig(settings: Settings): SystemWideConfig {
+  return { domains: appDomainList(settings.systemWide), dnsProvider: settings.dnsProvider };
+}
+
+function systemDnsErrorCode(error: unknown): SystemWideErrorCode {
+  if (error instanceof ElevationDeclinedError) return "ELEVATION_DECLINED";
+  if (error instanceof NoNetworkAdapterError) return "NO_NETWORK_ADAPTER";
+  return "SYSTEM_DNS_FAILED";
+}
+
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
   return Promise.race([promise, new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), ms).unref())]);
 }
@@ -45,7 +64,11 @@ export class AppController implements IpcBackend {
   };
   readonly #settings: SettingsStore;
   readonly #systemProxy: SystemProxyController | null;
+  /** Windows DNS switch of system-wide mode (null off Windows). */
+  readonly #systemDns: SystemDnsController | null;
   readonly #engine: Engine;
+  /** Serializes enable/disable/repair of system-wide mode. */
+  #systemWideQueue: Promise<unknown> = Promise.resolve();
   readonly #distribution: Distribution = detectDistribution();
   #icon: NativeImage | null = null;
   #window: BrowserWindow | null = null;
@@ -63,6 +86,14 @@ export class AppController implements IpcBackend {
         ? new SystemProxyController(
             new WindowsProxyBackend(),
             new JsonFileStateStore(join(userData, "network-state.json")),
+            this.#log,
+          )
+        : null;
+    this.#systemDns =
+      process.platform === "win32"
+        ? new SystemDnsController(
+            new WindowsDnsBackend({ workDir: userData }),
+            new JsonFileDnsStateStore(join(userData, "system-dns-state.json")),
             this.#log,
           )
         : null;
@@ -93,6 +124,8 @@ export class AppController implements IpcBackend {
 
     const settings = this.#settings.get();
     this.#applyLoginItem(settings.launchAtStartup);
+    // Never prompts: the DNS server simply starts again; a mismatch is fixed without elevation.
+    void this.#resumeSystemWide();
     if (settings.autoConnect) void this.connect();
   }
 
@@ -128,7 +161,11 @@ export class AppController implements IpcBackend {
 
   async updateSettings(patch: Partial<Settings>): Promise<Settings> {
     const before = this.#settings.get();
-    const next = await this.#settings.update(patch);
+    // The on/off flag mirrors the Windows DNS state and changes only through enable/disableSystemWide.
+    const safePatch = patch.systemWide
+      ? { ...patch, systemWide: { ...patch.systemWide, enabled: before.systemWide.enabled } }
+      : patch;
+    const next = await this.#settings.update(safePatch);
     // Sliders can fire many updates per second; keep the log readable.
     if (Date.now() - this.#lastSettingsLog > 2000) {
       this.#lastSettingsLog = Date.now();
@@ -138,6 +175,9 @@ export class AppController implements IpcBackend {
     if (before.language !== next.language) this.#refreshTray();
     if (before.profile !== next.profile || before.dnsProvider !== next.dnsProvider) {
       this.#engine.updateConfig(engineConfig(next)).catch(() => undefined);
+    }
+    if (JSON.stringify(appDomainList(before.systemWide)) !== JSON.stringify(appDomainList(next.systemWide))) {
+      this.#engine.setSystemWideDomains(appDomainList(next.systemWide));
     }
     return next;
   }
@@ -149,13 +189,15 @@ export class AppController implements IpcBackend {
   async launchDiscord(): Promise<ActionResult> {
     const status = this.#engine.getStatus();
     if (status.state !== "connected" || status.port === null) return { ok: false, errorCode: "NOT_CONNECTED" };
+    // System-wide mode routes every Discord process through DNS, so it starts without proxy arguments.
+    const port = status.systemWide.enabled && status.systemWide.forwarderRunning ? null : status.port;
     const install = findDiscordInstalls()[0];
     if (!install) {
       this.#log("warn", "DISCORD_NOT_FOUND");
       return { ok: false, errorCode: "DISCORD_NOT_FOUND" };
     }
     try {
-      await relaunchDiscord(install, status.port);
+      await relaunchDiscord(install, port);
       this.#log("success", "DISCORD_RELAUNCHED", install.variant);
       return { ok: true };
     } catch {
@@ -163,22 +205,68 @@ export class AppController implements IpcBackend {
     }
   }
 
+  enableSystemWide(): Promise<ActionResult> {
+    return this.#serializeSystemWide(async () => {
+      const systemDns = this.#systemDns;
+      if (!systemDns) return { ok: false, errorCode: "UNSUPPORTED" };
+      const settings = this.#settings.get();
+      const wasEnabled = settings.systemWide.enabled;
+      // Ports first: if the DNS server or the forwarder cannot listen, Windows DNS is never touched.
+      const start = await this.#engine.startSystemWide(systemWideConfig(settings), { requireForwarder: true });
+      if (!start.ok) return { ok: false, errorCode: start.errorCode };
+      try {
+        await systemDns.enable({ ipv6: start.ipv6 });
+      } catch (error) {
+        const code = systemDnsErrorCode(error);
+        // A failed change may be partial: keep serving as long as any adapter points at us.
+        const active = code === "SYSTEM_DNS_FAILED" ? await systemDns.isActive().catch(() => true) : wasEnabled;
+        if (!active) await this.#engine.stopSystemWide();
+        await this.#setSystemWideFlag(active);
+        this.#logSystemWideError(code);
+        return { ok: false, errorCode: code };
+      }
+      await this.#setSystemWideFlag(true);
+      return { ok: true };
+    });
+  }
+
+  disableSystemWide(): Promise<ActionResult> {
+    return this.#serializeSystemWide(async () => {
+      const systemDns = this.#systemDns;
+      if (!systemDns) return { ok: false, errorCode: "UNSUPPORTED" };
+      try {
+        // DNS first, server second: Windows never points at a server that is already gone.
+        await systemDns.disable();
+      } catch (error) {
+        const code = systemDnsErrorCode(error);
+        this.#logSystemWideError(code);
+        return { ok: false, errorCode: code };
+      }
+      await this.#engine.stopSystemWide();
+      await this.#setSystemWideFlag(false);
+      return { ok: true };
+    });
+  }
+
   async repairNetwork(): Promise<ActionResult> {
     try {
       if (this.#engine.getStatus().state !== "idle") await this.#engine.disconnect();
       const outcome = this.#systemProxy ? await this.#systemProxy.repair() : "nothing";
       this.#log("success", "NETWORK_REPAIRED", outcome);
-      return { ok: true };
     } catch {
       this.#log("error", "ENGINE_ERROR", "SYSTEM_PROXY_FAILED");
       return { ok: false, errorCode: "SYSTEM_PROXY_FAILED" };
     }
+    return this.#restoreSystemDns();
   }
 
   async uninstall(): Promise<ActionResult> {
     try {
       await this.#engine.disconnect();
       await this.#systemProxy?.repair();
+      // Without the DNS restore the uninstaller would have to ask again; stop here and let the user retry.
+      const dns = await this.#restoreSystemDns();
+      if (!dns.ok) return dns;
       this.#applyLoginItem(false);
       const dataDir = app.getPath("userData");
       if (process.platform === "win32" && isSafeDataDir(dataDir)) {
@@ -246,6 +334,76 @@ export class AppController implements IpcBackend {
   emergencyRestore(): void {
     this.#log("error", "ENGINE_ERROR", "UNKNOWN");
     this.#engine.disconnect().catch(() => undefined);
+  }
+
+  /** Repair/uninstall: puts Windows DNS back (prompts only when there is something to undo). */
+  #restoreSystemDns(): Promise<ActionResult> {
+    return this.#serializeSystemWide(async () => {
+      const systemDns = this.#systemDns;
+      if (!systemDns) return { ok: true };
+      try {
+        await systemDns.repair();
+      } catch (error) {
+        const code = systemDnsErrorCode(error);
+        this.#logSystemWideError(code);
+        return { ok: false, errorCode: code };
+      }
+      await this.#engine.stopSystemWide();
+      await this.#setSystemWideFlag(false);
+      return { ok: true };
+    });
+  }
+
+  /**
+   * Startup: with system-wide mode on, the DNS server starts right away (no
+   * prompt), then the Windows side is checked. A crash-left snapshot that is
+   * still in effect turns the mode back on instead of prompting.
+   */
+  #resumeSystemWide(): Promise<void> {
+    return this.#serializeSystemWide(async () => {
+      const systemDns = this.#systemDns;
+      if (!systemDns) return;
+      try {
+        let enabled = this.#settings.get().systemWide.enabled;
+        if (enabled) {
+          this.#engine.setSystemWideEnabled(true);
+          await this.#engine.startSystemWide(systemWideConfig(this.#settings.get()), { requireForwarder: false });
+        }
+        if (!enabled && !(await systemDns.hasSnapshot())) return;
+        const active = await systemDns.isActive();
+        if (active && !enabled) {
+          this.#log("warn", "STALE_STATE_RECOVERED");
+          await this.#engine.startSystemWide(systemWideConfig(this.#settings.get()), { requireForwarder: false });
+          enabled = true;
+        } else if (!active && enabled) {
+          // Someone else put DNS back (or the adapters changed): nothing of ours is left to serve.
+          await this.#engine.stopSystemWide();
+          enabled = false;
+        }
+        await this.#setSystemWideFlag(enabled);
+      } catch {
+        this.#log("error", "ENGINE_ERROR", "SYSTEM_DNS_FAILED");
+      }
+    });
+  }
+
+  async #setSystemWideFlag(enabled: boolean): Promise<void> {
+    const current = this.#settings.get();
+    if (current.systemWide.enabled !== enabled) {
+      await this.#settings.update({ systemWide: { ...current.systemWide, enabled } });
+    }
+    this.#engine.setSystemWideEnabled(enabled);
+  }
+
+  #logSystemWideError(code: SystemWideErrorCode): void {
+    if (code === "ELEVATION_DECLINED") this.#log("warn", "ELEVATION_DECLINED");
+    else this.#log("error", "ENGINE_ERROR", code);
+  }
+
+  #serializeSystemWide<T>(task: () => Promise<T>): Promise<T> {
+    const run = this.#systemWideQueue.then(task, task);
+    this.#systemWideQueue = run.catch(() => undefined);
+    return run;
   }
 
   #createWindow(startHidden: boolean): void {

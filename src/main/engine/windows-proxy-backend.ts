@@ -195,7 +195,7 @@ export function encodePowerShell(script: string): string {
   return Buffer.from(script, "utf16le").toString("base64");
 }
 
-function powershellPath(): string {
+export function powershellPath(): string {
   const systemRoot = process.env.SystemRoot ?? process.env.windir ?? "C:\\Windows";
   return join(systemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
 }

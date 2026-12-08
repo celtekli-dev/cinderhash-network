@@ -98,7 +98,13 @@ export const en: Messages = {
     title: "Discord",
     action: "Restart Discord",
     description:
-      "Closes Discord and reopens it through this app. If desktop Discord stays on 'Update failed', use discord.com/app in your browser, where it works. Voice channels (UDP) may not always work.",
+      "Closes Discord and reopens it through this app. With system-wide mode on, desktop Discord works, updater included; with it off, it may stay on 'Update failed', so use discord.com/app in your browser instead. Voice channels (UDP) may not always work.",
+    systemWideOn: "System-wide mode is on: desktop Discord goes through the app too.",
+    systemWideOnIdle: "System-wide mode is on: desktop Discord works too once you connect.",
+    systemWideOff: "Desktop Discord won't update?",
+    systemWideOpen: "Turn on system-wide mode",
+    systemWideOpenHint:
+      "Opens the System-wide mode section in Settings, where you can read what it does and turn it on.",
     needsConnection: "Connect first.",
     notInstalled: "Discord wasn't found on this computer.",
     done: "Discord restarted.",
@@ -181,19 +187,61 @@ export const en: Messages = {
     tourAction: "Replay the tour",
     repairTitle: "Repair network",
     repairDescription:
-      "Restores your internet settings to how they were before this app. Use it if the internet doesn't work after closing the app.",
+      "Restores your internet settings to how they were before this app and turns system-wide mode off if it's on (Windows asks for admin permission). Use it if the internet doesn't work after closing the app.",
     repairAction: "Repair network",
     repairDone: "Network settings repaired.",
     uninstallTitle: "Uninstall app",
     uninstallDescription: "Undoes every change it made and removes itself from this computer.",
     uninstallAction: "Uninstall app",
+    systemWide: {
+      group: "System-wide mode",
+      title: "Route desktop apps too",
+      hint: "When on, Windows' DNS setting points at this app. While connected, only the addresses in the list below go through the app; everything else goes direct as before, with no slowdown. While the app is closed, Windows falls back to a backup DNS (1.1.1.1), so your internet keeps working.",
+      description:
+        "Desktop apps like Discord and Roblox work too, including programs that ignore the Windows proxy setting.",
+      adminNote:
+        "Windows asks for admin permission once when you turn it on and once when you turn it off. It changes your computer's DNS setting and puts it back when turned off.",
+      enabling: "Approve the Windows permission window…",
+      disabling: "Restoring your DNS setting, approve the permission window…",
+      onConnected: "On. The apps in the list are going through this app right now.",
+      onIdle: "On. The apps in the list are routed too once you connect.",
+      dnsDown:
+        "On, but the local DNS server couldn't start. The internet keeps working with the backup DNS; try restarting the app.",
+      unsupported: "System-wide mode is only available on Windows.",
+      appsTitle: "Apps to route",
+      presets: {
+        discord: { label: "Discord", hint: "discord.com, discord.gg, discordapp.com and Discord's other addresses." },
+        roblox: { label: "Roblox", hint: "The roblox.com and rbxcdn.com addresses." },
+      },
+      customTitle: "Extra addresses",
+      customHint:
+        "If another game or app is blocked too, add its address (e.g. example-game.net). Its subdomains are included.",
+      customLabel: "Address to add",
+      customPlaceholder: "example-game.net",
+      customAdd: "Add",
+      customRemove: (domain: string) => `Remove ${domain}`,
+      customCount: (count: string, max: string) => `${count} / ${max} addresses`,
+      customAdded: (domain: string) => `${domain} added.`,
+      emptyList: "The list is empty, so no app is routed.",
+      problems: {
+        empty: "Type an address.",
+        invalid: "That isn't a valid domain name. Example: example-game.net",
+        ip: "Type a domain name, not an IP address (e.g. example-game.net).",
+        "single-label": "Type the full address (e.g. example-game.net).",
+        local: "Local network addresses can't be added.",
+        "too-long": "That address is too long.",
+        duplicate: "That address is already in the list.",
+        preset: "That address is already covered by one of the lists above.",
+        full: "You can add at most 100 extra addresses.",
+      },
+    },
   },
 
   uninstall: {
     title: "Uninstall the app?",
     intro: "If you confirm, this happens in order:",
     steps: [
-      "The connection closes and your network settings are restored.",
+      "The connection closes and your network settings are restored. If system-wide mode is on, your DNS setting is restored too (Windows asks for admin permission once).",
       "The start-with-Windows entry is removed.",
       "All local data, including your settings, is deleted.",
     ],
@@ -220,6 +268,7 @@ export const en: Messages = {
       "No accounts, no telemetry. Nothing is collected or sent anywhere.",
       "Your traffic goes straight from your computer to the sites. There is no Cinderhash server in between.",
       "Site names are only looked up, encrypted, with the DNS provider you chose.",
+      "While system-wide mode is on, the DNS lookups of every app on your computer go to the DNS provider you chose, encrypted. The names looked up are never written down.",
       "Only your settings are stored on this computer. Your browsing is never recorded.",
       "The activity log lives in memory only and disappears when the app closes.",
     ],
@@ -269,7 +318,7 @@ export const en: Messages = {
       },
       discord: {
         title: "Discord",
-        body: 'Once connected, this button reopens desktop Discord. If Discord stays on "Update failed", use discord.com/app in your browser; it works there.',
+        body: 'Once connected, this button reopens desktop Discord. If Discord stays on "Update failed", turn on system-wide mode in Settings or use discord.com/app in your browser.',
       },
       diagnostics: {
         title: "Connection test",
@@ -278,6 +327,10 @@ export const en: Messages = {
       handsFree: {
         title: "Hands-free",
         body: 'Turn on both "Connect on launch" and "Start with Windows", and the app starts and connects by itself when your computer turns on.',
+      },
+      systemWide: {
+        title: "System-wide mode",
+        body: "Turn this on if desktop Discord or Roblox won't open. Windows asks for admin permission once; your DNS setting then points at this app and goes back to how it was when you turn it off.",
       },
       troubleshooting: {
         title: "If something goes wrong",
@@ -299,6 +352,16 @@ export const en: Messages = {
     NO_WORKING_PROFILE: "No method worked on this network. You can pick another profile and try again.",
     NO_INTERNET: "You don't seem to be online. Check your connection and try again.",
     UNKNOWN: "Something unexpected went wrong. Try again.",
+    ELEVATION_DECLINED:
+      'Windows admin permission wasn\'t given, so nothing changed. Try again and press "Yes" in the window that opens.',
+    DNS_PORT_UNAVAILABLE:
+      "The local DNS port (53) is used by another program (e.g. another DNS tool, a VPN or Docker). Close it and try again; your DNS setting wasn't touched.",
+    FORWARDER_PORT_UNAVAILABLE:
+      "The local port it needs (443) is used by another program. Close it and try again; your DNS setting wasn't touched.",
+    NO_NETWORK_ADAPTER: "No connected network adapter was found. Get online and try again.",
+    SYSTEM_DNS_FAILED:
+      'The Windows DNS setting couldn\'t be changed. Try again; if that fails, use "Repair network" in Settings.',
+    UNSUPPORTED: "This feature only works on Windows.",
   },
 
   errorTitles: {
@@ -307,6 +370,12 @@ export const en: Messages = {
     NO_WORKING_PROFILE: "No working method",
     NO_INTERNET: "No internet",
     UNKNOWN: "Unknown error",
+    ELEVATION_DECLINED: "Permission not given",
+    DNS_PORT_UNAVAILABLE: "DNS port in use",
+    FORWARDER_PORT_UNAVAILABLE: "Port 443 in use",
+    NO_NETWORK_ADAPTER: "No network adapter",
+    SYSTEM_DNS_FAILED: "DNS not set",
+    UNSUPPORTED: "Not supported",
   },
 
   common: {
@@ -332,6 +401,14 @@ export const en: Messages = {
     DIAGNOSTICS_DONE: () => "Connection test finished",
     SETTINGS_SAVED: () => "Settings saved",
     NETWORK_REPAIRED: () => "Network settings repaired",
+    DNS_SERVER_LISTENING: (detail: string) => `Local DNS server ready (${detail})`,
+    FORWARDER_LISTENING: (detail: string) => `App forwarder ready (${detail})`,
+    SYSTEM_DNS_SET: () => "Windows DNS setting now points at this app",
+    SYSTEM_DNS_RESTORED: (detail: string) =>
+      detail === "kept-external-change"
+        ? "Windows DNS setting restored (a change another program made meanwhile was kept)"
+        : "Windows DNS setting restored",
+    ELEVATION_DECLINED: () => "Admin permission not given; DNS setting unchanged",
   },
 
   units: {

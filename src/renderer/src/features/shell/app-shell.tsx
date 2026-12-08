@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useMemo, useState, type ComponentType } from "react";
 import { ScreenFade } from "@/components/motion/screen-fade";
 import { AboutScreen } from "@/features/about/about-screen";
 import { DiagnosticsScreen } from "@/features/diagnostics/diagnostics-screen";
@@ -8,6 +8,7 @@ import { SettingsScreen } from "@/features/settings/settings-screen";
 import { TourProvider } from "@/features/tour/tour-provider";
 import { Ambient } from "./ambient";
 import { NavBar, SCREENS, type Screen } from "./nav-bar";
+import { NavigationContext, revealFocusTarget, type Navigation } from "./navigation";
 import { TitleBar } from "./title-bar";
 
 const SCREEN_COMPONENTS: Record<Screen, ComponentType> = {
@@ -19,8 +20,25 @@ const SCREEN_COMPONENTS: Record<Screen, ComponentType> = {
 
 export function AppShell() {
   const [screen, setScreen] = useState<Screen>("home");
+  const [focusRequest, setFocusRequest] = useState<{ target: string } | null>(null);
   const { view } = useEngine();
   const Current = SCREEN_COMPONENTS[screen];
+
+  const navigation = useMemo<Navigation>(
+    () => ({
+      navigate: (next, focusTarget) => {
+        setScreen(next);
+        // A fresh object each time, so asking for the same target twice still scrolls.
+        setFocusRequest(focusTarget ? { target: focusTarget } : null);
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    return revealFocusTarget(focusRequest.target);
+  }, [focusRequest]);
 
   // Ctrl+1..4 jumps between screens (not while a modal, e.g. the tour, is open).
   useEffect(() => {
@@ -38,17 +56,19 @@ export function AppShell() {
   }, []);
 
   return (
-    <TourProvider screen={screen} onNavigate={setScreen}>
-      <div className="relative flex h-full flex-col overflow-hidden bg-coal">
-        <Ambient view={view} />
-        <TitleBar />
-        <main className="relative min-h-0 flex-1">
-          <ScreenFade screenKey={screen}>
-            <Current />
-          </ScreenFade>
-        </main>
-        <NavBar current={screen} onNavigate={setScreen} />
-      </div>
-    </TourProvider>
+    <NavigationContext value={navigation}>
+      <TourProvider screen={screen} onNavigate={setScreen}>
+        <div className="relative flex h-full flex-col overflow-hidden bg-coal">
+          <Ambient view={view} />
+          <TitleBar />
+          <main className="relative min-h-0 flex-1">
+            <ScreenFade screenKey={screen}>
+              <Current />
+            </ScreenFade>
+          </main>
+          <NavBar current={screen} onNavigate={setScreen} />
+        </div>
+      </TourProvider>
+    </NavigationContext>
   );
 }

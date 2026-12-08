@@ -8,6 +8,7 @@
  *   __cinderhashMock.rejectNext("runDiagnostics")   // next call of that method rejects
  *   __cinderhashMock.setDiscordInstalled(false)
  *   __cinderhashMock.setDistribution("portable")
+ *   __cinderhashMock.failNextSystemWide("ELEVATION_DECLINED") // next enable/disable fails with that code
  *   __cinderhashMock.resetSettings()                // back to defaults (first-run tour shows again after reload)
  *
  * Settings survive a page reload (sessionStorage), like the real settings file
@@ -25,6 +26,7 @@ import {
   type LogLevel,
   type ProfileId,
   type Settings,
+  type SystemWideErrorCode,
   type TrafficStats,
 } from "@shared/ipc";
 
@@ -49,13 +51,13 @@ const SETTINGS_KEY = "cinderhash-mock-settings";
 function loadStoredSettings(): Settings {
   try {
     const raw = sessionStorage.getItem(SETTINGS_KEY);
-    if (!raw) return { ...DEFAULT_SETTINGS };
+    if (!raw) return structuredClone(DEFAULT_SETTINGS);
     const parsed: unknown = JSON.parse(raw);
     return typeof parsed === "object" && parsed !== null
-      ? { ...DEFAULT_SETTINGS, ...(parsed as Partial<Settings>) }
-      : { ...DEFAULT_SETTINGS };
+      ? { ...structuredClone(DEFAULT_SETTINGS), ...(parsed as Partial<Settings>) }
+      : structuredClone(DEFAULT_SETTINGS);
   } catch {
-    return { ...DEFAULT_SETTINGS };
+    return structuredClone(DEFAULT_SETTINGS);
   }
 }
 
@@ -76,6 +78,11 @@ export function installDevMock(): void {
     connectedAt: null,
     stats: zeroStats(),
     errorCode: null,
+    systemWide: {
+      enabled: settings.systemWide.enabled,
+      dnsServerRunning: settings.systemWide.enabled,
+      forwarderRunning: false,
+    },
   };
   const appInfo: AppInfo = { version: "1.0.0-dev", distribution: "dev", discordInstalled: true };
   const logs: LogEntry[] = [];
@@ -83,6 +90,7 @@ export function installDevMock(): void {
   const logListeners = new Set<(e: LogEntry) => void>();
   const rejectQueue = new Set<MethodName>();
   let failNextCode: EngineErrorCode | null = null;
+  let failNextSystemWideCode: SystemWideErrorCode | null = null;
   let attemptToken = 0;
   let trafficTimer: ReturnType<typeof setInterval> | undefined;
   let tick = 0;
@@ -167,7 +175,13 @@ export function installDevMock(): void {
       log("success", "PROFILE_SELECTED", chosen);
       log("info", "PROXY_LISTENING", String(MOCK_PORT));
       log("success", "SYSTEM_PROXY_SET");
-      emitStatus({ state: "connected", activeProfile: chosen, port: MOCK_PORT, connectedAt: Date.now() });
+      emitStatus({
+        state: "connected",
+        activeProfile: chosen,
+        port: MOCK_PORT,
+        connectedAt: Date.now(),
+        systemWide: { ...status.systemWide, forwarderRunning: status.systemWide.enabled },
+      });
       startTraffic();
       return { ok: true };
     },
@@ -181,23 +195,35 @@ export function installDevMock(): void {
       await delay(700);
       log("info", "SYSTEM_PROXY_RESTORED");
       log("info", "ENGINE_STOPPED");
-      emitStatus({ state: "idle", activeProfile: null, port: null, connectedAt: null, errorCode: null });
+      emitStatus({
+        state: "idle",
+        activeProfile: null,
+        port: null,
+        connectedAt: null,
+        errorCode: null,
+        systemWide: { ...status.systemWide, forwarderRunning: false },
+      });
       return { ok: true };
     },
 
     async getSettings() {
       await delay(IPC_LATENCY_MS);
       maybeReject("getSettings");
-      return { ...settings };
+      return structuredClone(settings);
     },
 
     async updateSettings(patch) {
       maybeReject("updateSettings");
       await delay(80);
-      settings = { ...settings, ...patch };
+      // Like the main process: the on/off flag only changes through enable/disableSystemWide.
+      settings = {
+        ...settings,
+        ...patch,
+        systemWide: { ...(patch.systemWide ?? settings.systemWide), enabled: settings.systemWide.enabled },
+      };
       storeSettings(settings);
       log("info", "SETTINGS_SAVED");
-      return { ...settings };
+      return structuredClone(settings);
     },
 
     async runDiagnostics(): Promise<DiagnosticResult[]> {
@@ -233,9 +259,37 @@ export function installDevMock(): void {
       return { ok: true };
     },
 
+    async enableSystemWide(): Promise<ActionResult> {
+      maybeReject("enableSystemWide");
+      // The real call waits for the Windows administrator prompt.
+      await delay(1800);
+      const code = takeSystemWideFailure();
+      if (code) return { ok: false, errorCode: code };
+      log("info", "DNS_SERVER_LISTENING", "127.0.0.1:53, [::1]:53");
+      log("success", "SYSTEM_DNS_SET");
+      setSystemWide(true);
+      return { ok: true };
+    },
+
+    async disableSystemWide(): Promise<ActionResult> {
+      maybeReject("disableSystemWide");
+      await delay(1500);
+      const code = takeSystemWideFailure();
+      if (code) return { ok: false, errorCode: code };
+      log("info", "SYSTEM_DNS_RESTORED");
+      setSystemWide(false);
+      return { ok: true };
+    },
+
     async repairNetwork(): Promise<ActionResult> {
       maybeReject("repairNetwork");
       await delay(1300);
+      if (settings.systemWide.enabled) {
+        const code = takeSystemWideFailure();
+        if (code) return { ok: false, errorCode: code };
+        log("info", "SYSTEM_DNS_RESTORED");
+        setSystemWide(false);
+      }
       log("success", "NETWORK_REPAIRED");
       return { ok: true };
     },
@@ -282,7 +336,26 @@ export function installDevMock(): void {
     },
   };
 
+  function takeSystemWideFailure(): SystemWideErrorCode | null {
+    const code = failNextSystemWideCode;
+    failNextSystemWideCode = null;
+    if (code === "ELEVATION_DECLINED") log("warn", "ELEVATION_DECLINED");
+    else if (code) log("error", "ENGINE_ERROR", code);
+    return code;
+  }
+
+  function setSystemWide(enabled: boolean): void {
+    settings = { ...settings, systemWide: { ...settings.systemWide, enabled } };
+    storeSettings(settings);
+    emitStatus({
+      systemWide: { enabled, dnsServerRunning: enabled, forwarderRunning: enabled && status.state === "connected" },
+    });
+  }
+
   const controls = {
+    failNextSystemWide(code: SystemWideErrorCode = "ELEVATION_DECLINED") {
+      failNextSystemWideCode = code;
+    },
     failNextConnect(code: EngineErrorCode = "NO_WORKING_PROFILE") {
       failNextCode = code;
     },
@@ -296,7 +369,7 @@ export function installDevMock(): void {
       appInfo.distribution = value;
     },
     resetSettings() {
-      settings = { ...DEFAULT_SETTINGS };
+      settings = structuredClone(DEFAULT_SETTINGS);
       storeSettings(settings);
     },
   };

@@ -1,4 +1,5 @@
-import type { EngineErrorCode, LogCode } from "@shared/ipc";
+import type { DomainProblem } from "@shared/app-domains";
+import type { EngineErrorCode, LogCode, SystemWideErrorCode } from "@shared/ipc";
 
 /**
  * Turkish UI copy (default language). The shape of this object is the
@@ -99,7 +100,12 @@ export const tr = {
     title: "Discord",
     action: "Discord'u yeniden başlat",
     description:
-      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Masaüstü Discord 'Update failed' ekranında kalırsa tarayıcıdan discord.com/app adresini kullanın; orada çalışır. Sesli kanallar (UDP) her zaman çalışmayabilir.",
+      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Sistem geneli mod açıksa masaüstü Discord güncelleyicisiyle birlikte çalışır; kapalıysa 'Update failed' ekranında kalabilir, o zaman tarayıcıdan discord.com/app adresini kullan. Sesli kanallar (UDP) her zaman çalışmayabilir.",
+    systemWideOn: "Sistem geneli mod açık: masaüstü Discord da uygulamadan geçer.",
+    systemWideOnIdle: "Sistem geneli mod açık: bağlanınca masaüstü Discord da çalışır.",
+    systemWideOff: "Masaüstü Discord güncellenmiyor mu?",
+    systemWideOpen: "Sistem geneli modu aç",
+    systemWideOpenHint: "Ayarlar'daki Sistem geneli mod bölümünü açar. Orada ne yaptığını okuyup açabilirsin.",
     needsConnection: "Önce bağlan.",
     notInstalled: "Bu bilgisayarda Discord bulunamadı.",
     done: "Discord yeniden başlatıldı.",
@@ -182,19 +188,61 @@ export const tr = {
     tourAction: "Tanıtımı tekrar izle",
     repairTitle: "Ağı onar",
     repairDescription:
-      "İnternet ayarlarını bu uygulamadan önceki haline döndürür. Uygulamayı kapattıktan sonra internet açılmıyorsa kullan.",
+      "İnternet ayarlarını bu uygulamadan önceki haline döndürür; sistem geneli mod açıksa onu da kapatır (Windows yönetici izni ister). Uygulamayı kapattıktan sonra internet açılmıyorsa kullan.",
     repairAction: "Ağı onar",
     repairDone: "Ağ ayarları onarıldı.",
     uninstallTitle: "Uygulamayı kaldır",
     uninstallDescription: "Yaptığı her değişikliği geri alır ve kendini bu bilgisayardan siler.",
     uninstallAction: "Uygulamayı kaldır",
+    systemWide: {
+      group: "Sistem geneli mod",
+      title: "Masaüstü uygulamalarını da yönlendir",
+      hint: "Açınca Windows'un DNS ayarı bu uygulamaya yönlenir. Bağlıyken yalnızca aşağıdaki listedeki adresler uygulamadan geçer; diğer her şey eskisi gibi doğrudan gider, yavaşlamaz. Uygulama kapalıyken Windows yedek DNS'e (1.1.1.1) geçer, internetin kesilmez.",
+      description:
+        "Discord, Roblox gibi masaüstü uygulamaları da çalışır; Windows proxy ayarını dinlemeyen programlar dahil.",
+      adminNote:
+        "Açarken ve kapatırken Windows bir kez yönetici izni ister. Bilgisayarının DNS ayarını değiştirir; kapatınca eski haline döndürür.",
+      enabling: "Windows'un izin penceresini onayla…",
+      disabling: "DNS ayarın geri yükleniyor, izin penceresini onayla…",
+      onConnected: "Açık. Listedeki uygulamalar şu an bu uygulamadan geçiyor.",
+      onIdle: "Açık. Bağlanınca listedeki uygulamalar da yönlendirilir.",
+      dnsDown:
+        "Açık, ama yerel DNS sunucusu başlatılamadı. İnternet yedek DNS ile çalışır; uygulamayı yeniden başlatmayı dene.",
+      unsupported: "Sistem geneli mod yalnızca Windows'ta kullanılabilir.",
+      appsTitle: "Yönlendirilecek uygulamalar",
+      presets: {
+        discord: { label: "Discord", hint: "discord.com, discord.gg, discordapp.com ve Discord'un diğer adresleri." },
+        roblox: { label: "Roblox", hint: "roblox.com ve rbxcdn.com adresleri." },
+      },
+      customTitle: "Ek adresler",
+      customHint:
+        "Başka bir oyun ya da uygulama da engelliyse adresini ekle (ör. ornek-oyun.com). Alt adresleri de kapsar.",
+      customLabel: "Eklenecek adres",
+      customPlaceholder: "ornek-oyun.com",
+      customAdd: "Ekle",
+      customRemove: (domain: string) => `${domain} adresini kaldır`,
+      customCount: (count: string, max: string) => `${count} / ${max} adres`,
+      customAdded: (domain: string) => `${domain} eklendi.`,
+      emptyList: "Listede hiç adres yok; hiçbir uygulama yönlendirilmez.",
+      problems: {
+        empty: "Bir adres yaz.",
+        invalid: "Bu geçerli bir alan adı değil. Örnek: ornek-oyun.com",
+        ip: "IP adresi değil, alan adı yaz (ör. ornek-oyun.com).",
+        "single-label": "Tam adresi yaz (ör. ornek-oyun.com).",
+        local: "Yerel ağ adresleri eklenemez.",
+        "too-long": "Bu adres çok uzun.",
+        duplicate: "Bu adres zaten listede.",
+        preset: "Bu adres yukarıdaki hazır listelerden birinde zaten var.",
+        full: "En fazla 100 ek adres eklenebilir.",
+      } satisfies Record<DomainProblem | "duplicate" | "preset" | "full", string>,
+    },
   },
 
   uninstall: {
     title: "Uygulama kaldırılsın mı?",
     intro: "Onaylarsan sırasıyla şunlar olur:",
     steps: [
-      "Bağlantı kesilir ve ağ ayarların eski haline döner.",
+      "Bağlantı kesilir ve ağ ayarların eski haline döner. Sistem geneli mod açıksa DNS ayarın da geri yüklenir (Windows bir kez yönetici izni ister).",
       "Windows ile başlatma kaydı silinir.",
       "Ayarların dahil tüm yerel veriler silinir.",
     ],
@@ -221,6 +269,7 @@ export const tr = {
       "Hesap yok, telemetri yok. Hiçbir şey toplanmaz, hiçbir yere gönderilmez.",
       "Trafiğin doğrudan bilgisayarından sitelere gider. Arada Cinderhash sunucusu yok.",
       "Site adları yalnızca seçtiğin DNS sağlayıcısına şifreli olarak sorulur.",
+      "Sistem geneli mod açıkken bilgisayarındaki tüm uygulamaların DNS sorguları seçtiğin DNS sağlayıcısına şifreli gider. Sorulan adresler hiçbir yere yazılmaz.",
       "Bu bilgisayarda yalnızca ayarların saklanır. Gezinme verin kaydedilmez.",
       "Etkinlik kaydı sadece bellekte tutulur ve uygulama kapanınca silinir.",
     ],
@@ -270,7 +319,7 @@ export const tr = {
       },
       discord: {
         title: "Discord",
-        body: 'Bağlandıktan sonra bu düğme masaüstü Discord\'u yeniden açar. Discord "Update failed" ekranında kalırsa tarayıcıda discord.com/app adresini kullan; orada çalışır.',
+        body: "Bağlandıktan sonra bu düğme masaüstü Discord'u yeniden açar. Discord \"Update failed\" ekranında kalırsa Ayarlar'daki sistem geneli modu aç ya da tarayıcıda discord.com/app adresini kullan.",
       },
       diagnostics: {
         title: "Bağlantı testi",
@@ -279,6 +328,10 @@ export const tr = {
       handsFree: {
         title: "Hiç uğraşmadan",
         body: '"Açılınca otomatik bağlan" ile "Windows ile başlat"ı birlikte açarsan, bilgisayar açıldığında uygulama kendiliğinden başlar ve bağlanır.',
+      },
+      systemWide: {
+        title: "Sistem geneli mod",
+        body: "Masaüstü Discord ya da Roblox açılmıyorsa bunu aç. Windows bir kez yönetici izni ister; DNS ayarın bu uygulamaya yönlenir ve kapatınca eski haline döner.",
       },
       troubleshooting: {
         title: "Bir sorun olursa",
@@ -301,7 +354,17 @@ export const tr = {
     NO_WORKING_PROFILE: "Bu ağda işe yarayan bir yöntem bulunamadı. Başka bir profil seçip tekrar deneyebilirsin.",
     NO_INTERNET: "İnternet bağlantın yok gibi görünüyor. Bağlantını kontrol edip tekrar dene.",
     UNKNOWN: "Beklenmeyen bir sorun oluştu. Tekrar dene.",
-  } satisfies Record<EngineErrorCode, string>,
+    ELEVATION_DECLINED:
+      'Windows yönetici izni verilmedi, hiçbir şey değişmedi. Tekrar denediğinde açılan pencerede "Evet"e bas.',
+    DNS_PORT_UNAVAILABLE:
+      "Yerel DNS bağlantı noktası (53) başka bir program tarafından kullanılıyor (ör. başka bir DNS aracı, VPN ya da Docker). Onu kapatıp tekrar dene; DNS ayarına dokunulmadı.",
+    FORWARDER_PORT_UNAVAILABLE:
+      "Gereken yerel bağlantı noktası (443) başka bir program tarafından kullanılıyor. Onu kapatıp tekrar dene; DNS ayarına dokunulmadı.",
+    NO_NETWORK_ADAPTER: "Bağlı bir ağ bağdaştırıcısı bulunamadı. İnternete bağlanıp tekrar dene.",
+    SYSTEM_DNS_FAILED:
+      'Windows DNS ayarı değiştirilemedi. Tekrar dene; olmazsa Ayarlar\'daki "Ağı onar" düğmesini kullan.',
+    UNSUPPORTED: "Bu özellik yalnızca Windows'ta çalışır.",
+  } satisfies Record<EngineErrorCode | SystemWideErrorCode, string>,
 
   errorTitles: {
     PORT_UNAVAILABLE: "Port kullanımda",
@@ -309,7 +372,13 @@ export const tr = {
     NO_WORKING_PROFILE: "Çalışan yöntem yok",
     NO_INTERNET: "İnternet yok",
     UNKNOWN: "Bilinmeyen hata",
-  } satisfies Record<EngineErrorCode, string>,
+    ELEVATION_DECLINED: "İzin verilmedi",
+    DNS_PORT_UNAVAILABLE: "DNS portu kullanımda",
+    FORWARDER_PORT_UNAVAILABLE: "Port 443 kullanımda",
+    NO_NETWORK_ADAPTER: "Ağ bağdaştırıcısı yok",
+    SYSTEM_DNS_FAILED: "DNS ayarlanamadı",
+    UNSUPPORTED: "Desteklenmiyor",
+  } satisfies Record<EngineErrorCode | SystemWideErrorCode, string>,
 
   common: {
     actionFailed: "İşlem tamamlanamadı. Tekrar dene.",
@@ -334,6 +403,14 @@ export const tr = {
     DIAGNOSTICS_DONE: () => "Bağlantı testi tamamlandı",
     SETTINGS_SAVED: () => "Ayarlar kaydedildi",
     NETWORK_REPAIRED: () => "Ağ ayarları onarıldı",
+    DNS_SERVER_LISTENING: (detail: string) => `Yerel DNS sunucusu hazır (${detail})`,
+    FORWARDER_LISTENING: (detail: string) => `Uygulama yönlendiricisi hazır (${detail})`,
+    SYSTEM_DNS_SET: () => "Windows DNS ayarı bu uygulamaya yönlendirildi",
+    SYSTEM_DNS_RESTORED: (detail: string): string =>
+      detail === "kept-external-change"
+        ? "Windows DNS ayarı geri yüklendi (bu arada başka bir programın yaptığı değişiklik korundu)"
+        : "Windows DNS ayarı eski haline döndü",
+    ELEVATION_DECLINED: () => "Yönetici izni verilmedi; DNS ayarı değişmedi",
   } satisfies Record<LogCode, (detail: string) => string>,
 
   units: {
