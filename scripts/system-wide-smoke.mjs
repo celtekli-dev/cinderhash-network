@@ -4,9 +4,11 @@
  * It NEVER changes Windows (no name-resolution rules, no DNS or proxy setting)
  * and needs no admin rights: it starts the local DNS server and the SNI
  * forwarder on real ports (alternates when one is busy), points nslookup/curl
- * at them explicitly, and only READS the NRPT at the end.
+ * at them explicitly, fetches Discord's update manifest through the update
+ * relay, and only READS the NRPT at the end.
  *
  *   node scripts/system-wide-smoke.mjs
+ *   CH_HOLD=120 node scripts/system-wide-smoke.mjs   # stay connected 120 s before step 4
  */
 import { execFile } from "node:child_process";
 import { mkdir } from "node:fs/promises";
@@ -138,6 +140,7 @@ console.log(`DNS server: ${endpoints.dns.map((b) => `${b.address}:${b.port}`).jo
 console.log(
   `Forwarder: ${endpoints.forwarder ? `${endpoints.forwarder.host} tls:${endpoints.forwarder.tls} http:${endpoints.forwarder.http ?? "-"}` : "NOT RUNNING"}`,
 );
+console.log(`Update relay: ${endpoints.updateRelay ?? "NOT RUNNING"}`);
 console.log(`App domains: ${domains.join(", ")}\n`);
 
 const forwarder = { host: FORWARDER_HOST, port: chosen.tlsPort };
@@ -169,11 +172,42 @@ console.log("\n3) A name that is not on the list must be refused (no open relay)
 const refused = await curlThrough("example.com", "/", forwarder);
 console.log(`  $ ${refused.command}\n    -> ${refused.result}${refused.error ? ` ${refused.error}` : ""}`);
 
-console.log("\nSummary (direct = this machine's normal DNS/route, no app):");
+console.log("\n3b) Discord's updater path: the update relay (TLS 1.3 upstream, manifest URLs rewritten)");
+if (endpoints.updateRelay) {
+  const relay = endpoints.updateRelay;
+  const manifestUrl = `${relay}distributions/app/manifests/latest?channel=stable&platform=win&arch=x64`;
+  const started = performance.now();
+  const response = await fetch(manifestUrl);
+  const text = await response.text();
+  const rewritten = text.split(`${relay}_dl/`).length - 1;
+  const leftHttps = (text.match(/https:\/\//g) ?? []).length;
+  let keys = "-";
+  try {
+    keys = Object.keys(JSON.parse(text)).join(", ");
+  } catch {
+    keys = "(not JSON)";
+  }
+  console.log(`  GET ${manifestUrl}`);
+  console.log(
+    `    -> ${response.status}, ${text.length} B in ${Math.round(performance.now() - started)} ms, ` +
+      `${rewritten} URLs now on the relay, ${leftHttps} https:// left; keys: ${keys}`,
+  );
+  const first = /"(http:\/\/127\.0\.0\.1:\d+\/_dl\/[^"]+)"/.exec(text)?.[1];
+  if (first) {
+    const head = await fetch(first, { method: "HEAD" });
+    console.log(`  HEAD ${first}\n    -> ${head.status}, content-length ${head.headers.get("content-length") ?? "?"}`);
+  }
+  const foreign = await fetch(`${relay}_dl/example.com/`);
+  console.log(`  GET ${relay}_dl/example.com/  (not allowed)\n    -> ${foreign.status}`);
+}
+
+console.log(
+  "\nSummary (direct = curl with this machine's own resolver; with the app's NRPT rules installed, listed names reach the forwarder that way too):",
+);
 console.table(rows);
 const stats = engine.getStatus().stats;
 console.log(
-  `Forwarder+proxy stats: ${stats.totalConnections} connections, ${stats.bytesUp} B up, ${stats.bytesDown} B down`,
+  `Forwarder+relay+proxy stats: ${stats.totalConnections} connections, ${stats.bytesUp} B up, ${stats.bytesDown} B down`,
 );
 console.log(
   `Log: ${log
@@ -182,6 +216,10 @@ console.log(
     .join(" -> ")}`,
 );
 
+if (process.env.CH_HOLD) {
+  console.log(`\nHolding the connection for ${process.env.CH_HOLD} s (CH_HOLD)...`);
+  await new Promise((resolvePromise) => setTimeout(resolvePromise, Number(process.env.CH_HOLD) * 1000));
+}
 await engine.disconnect();
 console.log("\n4) Disconnected again: back to real addresses");
 {

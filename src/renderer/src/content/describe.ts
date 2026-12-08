@@ -67,8 +67,9 @@ export function describeLog(t: Messages, entry: LogEntry): string {
     case "PROXY_LISTENING":
     case "DNS_SERVER_LISTENING":
     case "FORWARDER_LISTENING":
-      return render(detail || "?");
+    case "UPDATE_RELAY_LISTENING":
     case "NAME_RULES_SET":
+    case "DISCORD_UPDATER_ROUTED":
       return render(detail || "?");
     case "STALE_STATE_RECOVERED":
       return render(detail);

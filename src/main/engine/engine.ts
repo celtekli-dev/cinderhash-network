@@ -30,6 +30,7 @@ import type { SystemProxyController } from "./system-proxy";
 import { probeTls } from "./tls-probe";
 import { sumStats } from "./tunnel-set";
 import { noopLog, type BypassProfile, type LogFn, type Resolver } from "./types";
+import { UpdateRelay } from "./update-relay";
 
 export interface EngineConfig {
   profile: ProfileId;
@@ -64,6 +65,8 @@ export interface SystemWideNetwork {
   forwarderHttpPort?: number | null;
   upstreamTlsPort?: number;
   upstreamHttpPort?: number;
+  /** Where the Discord update relay listens (0 = OS-assigned). */
+  updateRelayPort?: number;
 }
 
 export interface EngineOptions {
@@ -132,6 +135,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   #systemWide: SystemWideRuntime | null = null;
   /** Runs only while connected: app domains are redirected to it only then. */
   #forwarder: SniForwarder | null = null;
+  /** Discord's updater (TLS 1.2 only) is pointed at it while connected; see update-relay.ts. */
+  #relay: UpdateRelay | null = null;
 
   constructor(options: EngineOptions) {
     super();
@@ -167,16 +172,23 @@ export class Engine extends EventEmitter<EngineEvents> {
     return this.#systemWide !== null;
   }
 
-  /** Where the local DNS server and the forwarder listen (diagnostics, smoke tests). */
+  /** Where the local DNS server, the forwarder and the update relay listen (diagnostics, smoke tests). */
   get systemWideEndpoints(): {
     dns: ReadonlyArray<{ address: string; port: number }>;
     forwarder: { host: string; tls: number | null; http: number | null } | null;
+    updateRelay: string | null;
   } {
     const forwarder = this.#forwarder;
     return {
       dns: this.#systemWide?.dns.boundAddresses ?? [],
       forwarder: forwarder?.listening ? { host: forwarder.host, ...forwarder.ports } : null,
+      updateRelay: this.updateRelayUrl,
     };
+  }
+
+  /** Base URL of the Discord update relay; null unless connected with system-wide mode running. */
+  get updateRelayUrl(): string | null {
+    return this.#relay?.url ?? null;
   }
 
   /** Records the mode and what the Windows rules cover (the app owns both). */
@@ -229,7 +241,7 @@ export class Engine extends EventEmitter<EngineEvents> {
       this.#systemWide = runtime;
 
       if (this.#state === "connected") {
-        if (!(await this.#startForwarder()) && options.requireForwarder) {
+        if (!(await this.#startAppRouting()) && options.requireForwarder) {
           await this.#closeSystemWide();
           return { ok: false, errorCode: "FORWARDER_PORT_UNAVAILABLE" };
         }
@@ -394,7 +406,7 @@ export class Engine extends EventEmitter<EngineEvents> {
 
     // System-wide mode: desktop apps reach the forwarder through the local DNS server.
     if (this.#systemWide) {
-      await this.#startForwarder();
+      await this.#startAppRouting();
       if (superseded()) return { ok: false, errorCode: "CANCELLED" };
     }
 
@@ -433,7 +445,7 @@ export class Engine extends EventEmitter<EngineEvents> {
         this.#log("error", "ENGINE_ERROR", "SYSTEM_PROXY_FAILED");
       }
     }
-    await this.#stopForwarder();
+    await this.#stopAppRouting();
     const server = this.#server;
     const resolver = this.#resolver;
     this.#server = null;
@@ -452,15 +464,18 @@ export class Engine extends EventEmitter<EngineEvents> {
     };
   }
 
+  /** DoH lookups of the system-wide runtime (the forwarder and the relay never use the system resolver). */
+  readonly #systemWideResolver: Resolver = {
+    resolve: (hostname) => {
+      const runtime = this.#systemWide;
+      return runtime ? runtime.resolver.resolve(hostname) : Promise.reject(new Error("System-wide mode is off"));
+    },
+  };
+
   #newForwarder(log: LogFn = this.#log): SniForwarder {
     const network = this.#systemWideNetwork;
     return new SniForwarder({
-      resolver: {
-        resolve: (hostname) => {
-          const runtime = this.#systemWide;
-          return runtime ? runtime.resolver.resolve(hostname) : Promise.reject(new Error("System-wide mode is off"));
-        },
-      },
+      resolver: this.#systemWideResolver,
       isAllowed: (hostname) => this.#systemWide?.matcher.matches(hostname) ?? false,
       getProfile: () => this.#activeProfile ?? "balanced",
       log,
@@ -473,7 +488,24 @@ export class Engine extends EventEmitter<EngineEvents> {
     });
   }
 
-  /** false = the forwarder could not listen (the proxy keeps working; app domains stay plain relays). */
+  /**
+   * While connected with system-wide mode running: the forwarder and the update relay.
+   * false = the forwarder could not listen (the proxy keeps working; app domains stay plain relays).
+   */
+  async #startAppRouting(): Promise<boolean> {
+    const forwarderOk = await this.#startForwarder();
+    await this.#startRelay();
+    return forwarderOk;
+  }
+
+  async #stopAppRouting(): Promise<void> {
+    const forwarder = this.#forwarder;
+    const relay = this.#relay;
+    this.#forwarder = null;
+    this.#relay = null;
+    await Promise.all([forwarder?.close(), relay?.close()]);
+  }
+
   async #startForwarder(): Promise<boolean> {
     if (this.#forwarder) return true;
     const forwarder = this.#newForwarder();
@@ -487,14 +519,28 @@ export class Engine extends EventEmitter<EngineEvents> {
     return true;
   }
 
-  async #stopForwarder(): Promise<void> {
-    const forwarder = this.#forwarder;
-    this.#forwarder = null;
-    if (forwarder) await forwarder.close();
+  /** Best effort: without it only Discord's updater misses out (it falls back to the forwarder). */
+  async #startRelay(): Promise<void> {
+    if (this.#relay) return;
+    const relay = new UpdateRelay({
+      resolver: this.#systemWideResolver,
+      getProfile: () => this.#activeProfile ?? "balanced",
+      log: this.#log,
+      port: this.#systemWideNetwork.updateRelayPort,
+      upstreamPort: this.#systemWideNetwork.upstreamTlsPort,
+      allowLoopbackTargets: this.#allowLoopbackTargets,
+    });
+    try {
+      await relay.listen();
+    } catch {
+      this.#log("warn", "ENGINE_ERROR", "UPDATE_RELAY_UNAVAILABLE");
+      return;
+    }
+    this.#relay = relay;
   }
 
   async #closeSystemWide(): Promise<void> {
-    await this.#stopForwarder();
+    await this.#stopAppRouting();
     const runtime = this.#systemWide;
     this.#systemWide = null;
     if (!runtime) return;
@@ -506,6 +552,7 @@ export class Engine extends EventEmitter<EngineEvents> {
     const parts: TrafficStats[] = [];
     if (this.#server) parts.push(this.#server.stats());
     if (this.#forwarder) parts.push(this.#forwarder.stats());
+    if (this.#relay) parts.push(this.#relay.stats());
     return parts.length > 0 ? sumStats(...parts) : { ...EMPTY_STATS };
   }
 

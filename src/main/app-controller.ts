@@ -15,6 +15,7 @@ import {
 import { loadAppIcon, trayImage } from "./app-icon";
 import { isSafeDataDir, scheduleDataRemoval, uninstallerPath } from "./cleanup-helper";
 import { findDiscordInstalls, relaunchDiscord } from "./discord";
+import { createDiscordUpdateEndpoint, type DiscordUpdateEndpoint } from "./discord-update-endpoint";
 import { Engine, type EngineConfig, type SystemWideConfig } from "./engine/engine";
 import { LogBook } from "./engine/log-book";
 import { ElevationDeclinedError, type NrptController } from "./engine/nrpt-rules";
@@ -62,6 +63,11 @@ export class AppController implements IpcBackend {
   readonly #engine: Engine;
   /** Serializes enable/apply/disable/repair of system-wide mode. */
   #systemWideQueue: Promise<unknown> = Promise.resolve();
+  /** NEW_UPDATE_ENDPOINT in Discord's settings (null off Windows). */
+  readonly #discordUpdater: DiscordUpdateEndpoint | null;
+  /** Relay URL Discord's settings were last brought to (null = Discord's own value; undefined = not yet). */
+  #discordUpdaterTarget: string | null | undefined = undefined;
+  #discordUpdaterQueue: Promise<unknown> = Promise.resolve();
   readonly #distribution: Distribution = detectDistribution();
   #icon: NativeImage | null = null;
   #window: BrowserWindow | null = null;
@@ -83,6 +89,8 @@ export class AppController implements IpcBackend {
           )
         : null;
     this.#nrpt = process.platform === "win32" ? createWindowsNrptController(userData, this.#log) : null;
+    this.#discordUpdater =
+      process.platform === "win32" ? createDiscordUpdateEndpoint(app.getPath("appData"), userData) : null;
     this.#engine = new Engine({ log: this.#log, systemProxy: this.#systemProxy });
   }
 
@@ -96,6 +104,7 @@ export class AppController implements IpcBackend {
     this.#engine.on("status", (status) => {
       this.#send(IPC.statusEvent, status);
       this.#refreshTray();
+      void this.#syncDiscordUpdater();
     });
     this.logBook.subscribe((entry) => this.#send(IPC.logEvent, entry));
 
@@ -110,6 +119,8 @@ export class AppController implements IpcBackend {
 
     const settings = this.#settings.get();
     this.#applyLoginItem(settings.launchAtStartup);
+    // Not connected yet: a relay URL left in Discord's settings by a crash goes back to Discord's own value.
+    void this.#syncDiscordUpdater(true);
     // Never prompts: the DNS server simply starts again and the Windows rules are only read.
     void this.#resumeSystemWide();
     if (settings.autoConnect) void this.connect();
@@ -166,6 +177,8 @@ export class AppController implements IpcBackend {
     // right away); Windows only sends an added one after applySystemWideDomains().
     if (JSON.stringify(appDomainList(before.systemWide)) !== JSON.stringify(appDomainList(next.systemWide))) {
       this.#engine.setSystemWideDomains(appDomainList(next.systemWide));
+      // Turning the Discord preset off gives Discord its own update setting back at once.
+      void this.#syncDiscordUpdater();
     }
     return next;
   }
@@ -177,21 +190,32 @@ export class AppController implements IpcBackend {
   async launchDiscord(): Promise<ActionResult> {
     const status = this.#engine.getStatus();
     if (status.state !== "connected" || status.port === null) return { ok: false, errorCode: "NOT_CONNECTED" };
-    // When the Windows rules send Discord's names to us, every Discord process (the updater
-    // included) is routed without help, so it starts without proxy arguments.
-    const port = this.#discordRoutedSystemWide(status) ? null : status.port;
+    // When the Windows rules send Discord's names to us, Discord's app is routed without help, so it
+    // starts without proxy arguments. Its updater (TLS 1.2 only) goes through the update relay instead.
+    const routed = this.#discordRoutedSystemWide(status);
     const install = findDiscordInstalls()[0];
     if (!install) {
       this.#log("warn", "DISCORD_NOT_FOUND");
       return { ok: false, errorCode: "DISCORD_NOT_FOUND" };
     }
+    // Written before the restart: Discord reads the key only when it starts.
+    if (
+      routed &&
+      this.#discordUpdater &&
+      (this.#engine.updateRelayUrl === null || !(await this.#syncDiscordUpdater(true)))
+    ) {
+      this.#log("error", "ENGINE_ERROR", "UPDATE_RELAY_UNAVAILABLE");
+      return { ok: false, errorCode: "UPDATE_RELAY_UNAVAILABLE" };
+    }
     try {
-      await relaunchDiscord(install, port);
+      await relaunchDiscord(install, routed ? null : status.port);
       this.#log("success", "DISCORD_RELAUNCHED", install.variant);
-      return { ok: true };
     } catch {
       return { ok: false, errorCode: "DISCORD_LAUNCH_FAILED" };
     }
+    // A first run creates settings.json only now: check again once Discord is up.
+    if (routed) setTimeout(() => void this.#syncDiscordUpdater(true), 15_000).unref();
+    return { ok: true };
   }
 
   enableSystemWide(): Promise<ActionResult> {
@@ -239,6 +263,7 @@ export class AppController implements IpcBackend {
   async repairNetwork(): Promise<ActionResult> {
     try {
       if (this.#engine.getStatus().state !== "idle") await this.#engine.disconnect();
+      await this.#syncDiscordUpdater(true);
       const outcome = this.#systemProxy ? await this.#systemProxy.repair() : "nothing";
       this.#log("success", "NETWORK_REPAIRED", outcome);
     } catch {
@@ -251,6 +276,7 @@ export class AppController implements IpcBackend {
   async uninstall(): Promise<ActionResult> {
     try {
       await this.#engine.disconnect();
+      await this.#syncDiscordUpdater(true);
       await this.#systemProxy?.repair();
       // Without removing the rules here the uninstaller would have to ask again; stop and let the user retry.
       const rules = await this.#removeRules();
@@ -311,17 +337,23 @@ export class AppController implements IpcBackend {
     app.quit();
   }
 
-  /** Restores the network. Idempotent; bounded so quitting can never hang. */
+  /** Restores the network and Discord's update setting. Idempotent; bounded so quitting can never hang. */
   shutdown(): Promise<void> {
     this.#quitting = true;
-    this.#shutdown ??= withTimeout(this.#engine.disconnect(), 10_000).then(() => undefined);
+    this.#shutdown ??= withTimeout(
+      this.#engine.disconnect().finally(() => this.#syncDiscordUpdater(true)),
+      10_000,
+    ).then(() => undefined);
     return this.#shutdown;
   }
 
   /** Last-resort handler for unexpected errors: get the network back to normal, keep the app alive. */
   emergencyRestore(): void {
     this.#log("error", "ENGINE_ERROR", "UNKNOWN");
-    this.#engine.disconnect().catch(() => undefined);
+    this.#engine
+      .disconnect()
+      .finally(() => this.#syncDiscordUpdater(true))
+      .catch(() => undefined);
   }
 
   /**
@@ -411,6 +443,41 @@ export class AppController implements IpcBackend {
       await this.#settings.update({ systemWide: { ...current.systemWide, enabled } });
     }
     this.#engine.setSystemWideState({ enabled, appliedDomains });
+  }
+
+  /**
+   * Brings NEW_UPDATE_ENDPOINT in Discord's settings in line with the engine:
+   * the relay URL while connected and routing Discord, Discord's own value
+   * otherwise. Runs on every status change (cheap when nothing changed);
+   * force = check the files again. false = Discord's settings could not be written.
+   */
+  #syncDiscordUpdater(force = false): Promise<boolean> {
+    const run = this.#discordUpdaterQueue.then(async () => {
+      const updater = this.#discordUpdater;
+      if (!updater) return true;
+      const status = this.#engine.getStatus();
+      const target =
+        status.state === "connected" && this.#discordRoutedSystemWide(status) ? this.#engine.updateRelayUrl : null;
+      if (!force && target === this.#discordUpdaterTarget) return true;
+      const previous = this.#discordUpdaterTarget;
+      // Recorded first, so a failing file is retried only when forced or when the target changes.
+      this.#discordUpdaterTarget = target;
+      try {
+        if (target !== null) {
+          const routed = await updater.set(target);
+          if (previous !== target && routed.length > 0)
+            this.#log("info", "DISCORD_UPDATER_ROUTED", String(routed.length));
+        } else if ((await updater.restore()).length > 0) {
+          this.#log("info", "DISCORD_UPDATER_RESTORED");
+        }
+        return true;
+      } catch {
+        this.#log("warn", "ENGINE_ERROR", "UPDATE_RELAY_UNAVAILABLE");
+        return false;
+      }
+    });
+    this.#discordUpdaterQueue = run.catch(() => undefined);
+    return run;
   }
 
   /** Discord's names are in the applied rules and in the current list, and the forwarder runs. */

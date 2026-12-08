@@ -98,8 +98,8 @@ export const en: Messages = {
     title: "Discord",
     action: "Restart Discord",
     description:
-      "Closes Discord and reopens it through this app. With system-wide mode on and Discord in its list, desktop Discord works, updater included; otherwise it may stay on 'Update failed', so use discord.com/app in your browser instead. Voice channels (UDP) may not always work.",
-    systemWideOn: "System-wide mode is on: desktop Discord goes through the app too.",
+      "Closes Discord and reopens it through this app. With system-wide mode on and Discord in its list, desktop Discord works, updater included; otherwise it may stay on 'Update failed', so use discord.com/app in your browser instead. In that mode Discord's update check goes through the app too; for that, one line is added to Discord's settings file and taken out again when you disconnect. Voice channels (UDP) may not always work.",
+    systemWideOn: "System-wide mode is on: desktop Discord goes through the app too, updater included.",
     systemWideOnIdle: "System-wide mode is on: desktop Discord works too once you connect.",
     systemWideOff: "Desktop Discord won't update?",
     systemWideOpen: "Turn on system-wide mode",
@@ -200,7 +200,7 @@ export const en: Messages = {
       title: "Route desktop apps too",
       hint: "When on, Windows gets a name-resolution rule: only the addresses in the list below are looked up through this app. Every other address and app keeps using your own DNS setting as before, with no slowdown. While connected, the listed addresses go through the app; while not connected, they go to their real addresses.",
       description:
-        "Desktop apps like Discord and Roblox work too, including programs that ignore the Windows proxy setting.",
+        "Desktop apps like Discord work too, including programs that ignore the Windows proxy setting. Discord's update check goes through the app too; for that, one line is added to Discord's settings file and taken out again when you disconnect or turn the mode off. Only some desktop programs that use the older TLS 1.2 may still not open.",
       adminNote:
         "Windows asks for admin permission once when you turn it on, when you turn it off and when you apply a changed list. Your computer's DNS setting is not touched; rules are added for the listed addresses only and deleted when you turn it off. While the mode is on and the app is closed, the listed addresses don't open.",
       enabling: "Approve the Windows permission window…",
@@ -222,7 +222,10 @@ export const en: Messages = {
       appsTitle: "Apps to route",
       presets: {
         discord: { label: "Discord", hint: "discord.com, discord.gg, discordapp.com and Discord's other addresses." },
-        roblox: { label: "Roblox", hint: "The roblox.com and rbxcdn.com addresses." },
+        roblox: {
+          label: "Roblox",
+          hint: "The roblox.com and rbxcdn.com addresses. The Roblox website opens this way; parts of desktop Roblox that use the older TLS 1.2 may not work.",
+        },
       },
       customTitle: "Extra addresses",
       customHint:
@@ -280,6 +283,7 @@ export const en: Messages = {
       "Your traffic goes straight from your computer to the sites. There is no Cinderhash server in between.",
       "Site names are only looked up, encrypted, with the DNS provider you chose.",
       "While system-wide mode is on, only the listed addresses are looked up through this app, encrypted, at the DNS provider you chose. Other apps' DNS lookups are not touched. The names looked up are never written down.",
+      "While connected, Discord's update check goes through a small relay on this computer; it only connects to Discord's update servers.",
       "Only your settings are stored on this computer. Your browsing is never recorded.",
       "The activity log lives in memory only and disappears when the app closes.",
     ],
@@ -341,7 +345,7 @@ export const en: Messages = {
       },
       systemWide: {
         title: "System-wide mode",
-        body: "Turn this on if desktop Discord or Roblox won't open. Windows asks for admin permission once and gets a rule for the listed addresses only; everything else works as before. Turning it off deletes the rule.",
+        body: "Turn this on if desktop Discord won't open. Windows asks for admin permission once and gets a rule for the listed addresses only; everything else works as before. Discord's update check goes through the app too. Turning it off deletes the rule.",
       },
       troubleshooting: {
         title: "If something goes wrong",
@@ -372,6 +376,8 @@ export const en: Messages = {
     SYSTEM_DNS_FAILED:
       'The Windows name-resolution rules couldn\'t be added or deleted. Try again; if that fails, use "Repair network" in Settings. On work or school computers, Group Policy may not allow it.',
     UNSUPPORTED: "This feature only works on Windows.",
+    UPDATE_RELAY_UNAVAILABLE:
+      "Discord's update check couldn't be routed through the app (the local relay isn't running or Discord's settings file couldn't be written). Disconnect, connect again and retry.",
   },
 
   errorTitles: {
@@ -385,6 +391,7 @@ export const en: Messages = {
     FORWARDER_PORT_UNAVAILABLE: "Port 443 in use",
     SYSTEM_DNS_FAILED: "Rules not set",
     UNSUPPORTED: "Not supported",
+    UPDATE_RELAY_UNAVAILABLE: "Update relay unavailable",
   },
 
   common: {
@@ -419,6 +426,10 @@ export const en: Messages = {
     NAME_RULES_REMOVED: () => "Name-resolution rules deleted from Windows",
     NAME_RULES_MISSING: () => "System-wide mode is on but its Windows rules are gone; apply the list again",
     ELEVATION_DECLINED: () => "Admin permission not given; nothing changed in Windows",
+    UPDATE_RELAY_LISTENING: (detail: string) => `Discord update relay ready (${detail})`,
+    DISCORD_UPDATER_ROUTED: (detail: string) =>
+      `Discord's update check now goes through the app (${detail} install(s))`,
+    DISCORD_UPDATER_RESTORED: () => "Discord's update setting is back to its own value",
   },
 
   units: {

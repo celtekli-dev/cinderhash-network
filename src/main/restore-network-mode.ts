@@ -1,5 +1,6 @@
 import { app } from "electron";
 import { join } from "node:path";
+import { createDiscordUpdateEndpoint } from "./discord-update-endpoint";
 import { ElevationDeclinedError } from "./engine/nrpt-rules";
 import { JsonFileStateStore, SystemProxyController } from "./engine/system-proxy";
 import { createWindowsNrptController } from "./engine/windows-nrpt-backend";
@@ -18,8 +19,9 @@ const HARD_TIMEOUT_MS = 4 * 60_000;
 
 /**
  * Headless run for the uninstaller. It terminates the app before removing it, so without this a
- * pointer to our (now gone) PAC, the system-wide name-resolution rules and the login item would
- * outlive the installation. Removing the rules asks for administrator rights only when some exist.
+ * pointer to our (now gone) PAC, the system-wide name-resolution rules, the update relay URL in
+ * Discord's settings and the login item would outlive the installation. Removing the rules asks
+ * for administrator rights only when some exist.
  */
 export function runRestoreNetworkMode(): void {
   const watchdog = setTimeout(() => app.exit(RESTORE_EXIT.timedOut), HARD_TIMEOUT_MS);
@@ -42,6 +44,12 @@ export function runRestoreNetworkMode(): void {
         }
       } catch (error) {
         exitCode = error instanceof ElevationDeclinedError ? RESTORE_EXIT.dnsElevationDeclined : RESTORE_EXIT.failed;
+      }
+      try {
+        // Discord's updater must not keep pointing at a relay that is about to be uninstalled.
+        await createDiscordUpdateEndpoint(app.getPath("appData"), userData).restore();
+      } catch {
+        if (exitCode === RESTORE_EXIT.ok) exitCode = RESTORE_EXIT.failed;
       }
       // Removes the Run entry by its AppUserModelId name, whatever path it was registered with.
       if (app.isPackaged) app.setLoginItemSettings({ openAtLogin: false });

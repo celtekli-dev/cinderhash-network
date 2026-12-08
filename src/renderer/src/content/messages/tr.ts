@@ -100,8 +100,8 @@ export const tr = {
     title: "Discord",
     action: "Discord'u yeniden başlat",
     description:
-      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Sistem geneli mod açık ve Discord listedeyse masaüstü Discord güncelleyicisiyle birlikte çalışır; değilse 'Update failed' ekranında kalabilir, o zaman tarayıcıdan discord.com/app adresini kullan. Sesli kanallar (UDP) her zaman çalışmayabilir.",
-    systemWideOn: "Sistem geneli mod açık: masaüstü Discord da uygulamadan geçer.",
+      "Discord'u kapatıp bu uygulama üzerinden yeniden açar. Sistem geneli mod açık ve Discord listedeyse masaüstü Discord güncelleyicisiyle birlikte çalışır; değilse 'Update failed' ekranında kalabilir, o zaman tarayıcıdan discord.com/app adresini kullan. Bu modda Discord'un güncelleme denetimi de uygulama üzerinden geçirilir; bunun için Discord'un ayar dosyasına bir satır eklenir ve bağlantıyı kesince geri alınır. Sesli kanallar (UDP) her zaman çalışmayabilir.",
+    systemWideOn: "Sistem geneli mod açık: masaüstü Discord da, güncelleyicisi dahil, uygulamadan geçer.",
     systemWideOnIdle: "Sistem geneli mod açık: bağlanınca masaüstü Discord da çalışır.",
     systemWideOff: "Masaüstü Discord güncellenmiyor mu?",
     systemWideOpen: "Sistem geneli modu aç",
@@ -201,7 +201,7 @@ export const tr = {
       title: "Masaüstü uygulamalarını da yönlendir",
       hint: "Açınca Windows'a bir ad çözümleme kuralı eklenir: yalnızca aşağıdaki listedeki adresler bu uygulamaya sorulur. Diğer bütün adresler ve uygulamalar eskisi gibi kendi DNS ayarınla çalışır, yavaşlamaz. Bağlıyken listedeki adresler uygulamadan geçer; bağlı değilken gerçek adreslerine gider.",
       description:
-        "Discord, Roblox gibi masaüstü uygulamaları da çalışır; Windows proxy ayarını dinlemeyen programlar dahil.",
+        "Discord gibi masaüstü uygulamaları da çalışır; Windows proxy ayarını dinlemeyen programlar dahil. Discord'un güncelleme denetimi de uygulama üzerinden geçirilir; bunun için Discord'un ayar dosyasına bir satır eklenir ve bağlantı kesilince ya da mod kapanınca geri alınır. Yalnızca eski TLS 1.2 bağlantısı kuran bazı masaüstü programları yine de açılmayabilir.",
       adminNote:
         "Açarken, kapatırken ve listeyi değiştirip uyguladığında Windows bir kez yönetici izni ister. Bilgisayarının DNS ayarına dokunmaz; yalnızca listedeki adresler için kural ekler, kapatınca siler. Mod açıkken uygulama kapalıysa listedeki adresler açılmaz.",
       enabling: "Windows'un izin penceresini onayla…",
@@ -223,7 +223,10 @@ export const tr = {
       appsTitle: "Yönlendirilecek uygulamalar",
       presets: {
         discord: { label: "Discord", hint: "discord.com, discord.gg, discordapp.com ve Discord'un diğer adresleri." },
-        roblox: { label: "Roblox", hint: "roblox.com ve rbxcdn.com adresleri." },
+        roblox: {
+          label: "Roblox",
+          hint: "roblox.com ve rbxcdn.com adresleri. Roblox web sitesi bu yolla açılır; masaüstü Roblox'un eski TLS 1.2 bağlantısı kuran bölümleri çalışmayabilir.",
+        },
       },
       customTitle: "Ek adresler",
       customHint:
@@ -281,6 +284,7 @@ export const tr = {
       "Trafiğin doğrudan bilgisayarından sitelere gider. Arada Cinderhash sunucusu yok.",
       "Site adları yalnızca seçtiğin DNS sağlayıcısına şifreli olarak sorulur.",
       "Sistem geneli mod açıkken yalnızca listedeki adresler bu uygulamaya sorulur ve seçtiğin DNS sağlayıcısına şifreli gider. Diğer uygulamaların DNS sorgularına dokunulmaz. Sorulan adresler hiçbir yere yazılmaz.",
+      "Bağlıyken Discord'un güncelleme denetimi bu bilgisayardaki küçük bir aktarıcıdan geçer; aktarıcı yalnızca Discord'un güncelleme sunucularına bağlanır.",
       "Bu bilgisayarda yalnızca ayarların saklanır. Gezinme verin kaydedilmez.",
       "Etkinlik kaydı sadece bellekte tutulur ve uygulama kapanınca silinir.",
     ],
@@ -342,7 +346,7 @@ export const tr = {
       },
       systemWide: {
         title: "Sistem geneli mod",
-        body: "Masaüstü Discord ya da Roblox açılmıyorsa bunu aç. Windows bir kez yönetici izni ister ve yalnızca listedeki adresler için bir kural eklenir; diğer her şey eskisi gibi çalışır. Kapatınca kural silinir.",
+        body: "Masaüstü Discord açılmıyorsa bunu aç. Windows bir kez yönetici izni ister ve yalnızca listedeki adresler için bir kural eklenir; diğer her şey eskisi gibi çalışır. Discord'un güncelleme denetimi de uygulamadan geçer. Kapatınca kural silinir.",
       },
       troubleshooting: {
         title: "Bir sorun olursa",
@@ -374,6 +378,8 @@ export const tr = {
     SYSTEM_DNS_FAILED:
       'Windows ad çözümleme kuralları eklenemedi ya da silinemedi. Tekrar dene; olmazsa Ayarlar\'daki "Ağı onar" düğmesini kullan. İş ya da okul bilgisayarlarında grup ilkesi buna izin vermeyebilir.',
     UNSUPPORTED: "Bu özellik yalnızca Windows'ta çalışır.",
+    UPDATE_RELAY_UNAVAILABLE:
+      "Discord'un güncelleme denetimi uygulamaya yönlendirilemedi (yerel aktarıcı çalışmıyor ya da Discord'un ayar dosyası yazılamadı). Bağlantıyı kesip yeniden bağlan, sonra tekrar dene.",
   } satisfies Record<EngineErrorCode | SystemWideErrorCode, string>,
 
   errorTitles: {
@@ -387,6 +393,7 @@ export const tr = {
     FORWARDER_PORT_UNAVAILABLE: "Port 443 kullanımda",
     SYSTEM_DNS_FAILED: "Kural eklenemedi",
     UNSUPPORTED: "Desteklenmiyor",
+    UPDATE_RELAY_UNAVAILABLE: "Güncelleme aktarıcısı yok",
   } satisfies Record<EngineErrorCode | SystemWideErrorCode, string>,
 
   common: {
@@ -421,6 +428,10 @@ export const tr = {
     NAME_RULES_REMOVED: () => "Windows'taki ad çözümleme kuralları silindi",
     NAME_RULES_MISSING: () => "Sistem geneli mod açık ama Windows'taki kurallar bulunamadı; listeyi yeniden uygula",
     ELEVATION_DECLINED: () => "Yönetici izni verilmedi; Windows'ta hiçbir şey değişmedi",
+    UPDATE_RELAY_LISTENING: (detail: string) => `Discord güncelleme aktarıcısı hazır (${detail})`,
+    DISCORD_UPDATER_ROUTED: (detail: string) =>
+      `Discord'un güncelleme denetimi uygulamaya yönlendirildi (${detail} kurulum)`,
+    DISCORD_UPDATER_RESTORED: () => "Discord'un güncelleme ayarı eski haline döndü",
   } satisfies Record<LogCode, (detail: string) => string>,
 
   units: {

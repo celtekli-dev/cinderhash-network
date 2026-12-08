@@ -179,6 +179,11 @@ export function installDevMock(): void {
       log("success", "PROFILE_SELECTED", chosen);
       log("info", "PROXY_LISTENING", String(MOCK_PORT));
       log("success", "SYSTEM_PROXY_SET");
+      if (status.systemWide.enabled) {
+        log("info", "FORWARDER_LISTENING", "127.66.77.1:443");
+        log("info", "UPDATE_RELAY_LISTENING", "127.0.0.1:18970");
+        if (settings.systemWide.presets.discord) log("info", "DISCORD_UPDATER_ROUTED", "1");
+      }
       emitStatus({
         state: "connected",
         activeProfile: chosen,
@@ -198,6 +203,9 @@ export function installDevMock(): void {
       emitStatus({ state: "disconnecting" });
       await delay(700);
       log("info", "SYSTEM_PROXY_RESTORED");
+      if (status.systemWide.forwarderRunning && settings.systemWide.presets.discord) {
+        log("info", "DISCORD_UPDATER_RESTORED");
+      }
       log("info", "ENGINE_STOPPED");
       emitStatus({
         state: "idle",

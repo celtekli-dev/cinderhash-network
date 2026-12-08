@@ -89,6 +89,7 @@ describe("Engine system-wide mode", () => {
         forwarderTlsPort: network.forwarderTlsPort ?? 0,
         forwarderHttpPort: 0,
         upstreamHttpPort: upstreamPort,
+        updateRelayPort: 0,
       },
       probe,
       allowLoopbackTargets: true,
@@ -132,6 +133,32 @@ describe("Engine system-wide mode", () => {
     await engine.disconnect();
     expect(engine.getStatus().systemWide).toMatchObject({ dnsServerRunning: true, forwarderRunning: false });
     expect(await askA(dnsPort, "updates.discord.com")).toEqual(["162.159.128.233"]);
+  });
+
+  it("runs the Discord update relay only while connected with the mode running", async () => {
+    const { engine } = await setup();
+    await engine.startSystemWide(config, { requireForwarder: true });
+    expect(engine.updateRelayUrl).toBeNull();
+    await engine.connect({ profile: "light", dnsProvider: "cloudflare" });
+    const url = engine.updateRelayUrl;
+    expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/$/);
+    expect(engine.systemWideEndpoints.updateRelay).toBe(url);
+    // Reachable, and strict: anything but GET/HEAD is refused.
+    const status = await new Promise<number>((resolve, reject) => {
+      const request = http.request(`${url ?? ""}distributions/app/manifests/latest`, { method: "POST" }, (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+      });
+      request.on("error", reject);
+      request.end();
+    });
+    expect(status).toBe(405);
+    await engine.disconnect();
+    expect(engine.updateRelayUrl).toBeNull();
+    // Without the mode the relay never starts.
+    await engine.stopSystemWide();
+    await engine.connect({ profile: "light", dnsProvider: "cloudflare" });
+    expect(engine.updateRelayUrl).toBeNull();
   });
 
   it("applies domain list changes at once", async () => {

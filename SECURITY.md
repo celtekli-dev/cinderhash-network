@@ -48,10 +48,56 @@ You can expect a first response within 7 days.
     security; tested with and without `SO_REUSEADDR`). Node's `exclusive` bind flag
     only concerns cluster workers and adds nothing here. Turning the mode off (or
     "Repair network", or uninstalling) removes the rules and with them this exposure.
+  - **Discord update relay.** Discord's updater only negotiates TLS 1.2, and blocking
+    equipment can reset that handshake on the server certificate (sent unencrypted in
+    TLS 1.2), which no first-packet trick avoids. While connected with the mode on,
+    a relay listens on `127.0.0.1:18970` (an OS-assigned port if that one is taken):
+    - Plain HTTP on loopback, because Discord accepts an `http://` update endpoint and
+      the alternative would be installing a certificate, which this app never does.
+    - Only `GET` and `HEAD`. The `Host` header must be `127.0.0.1:<port>` or
+      `localhost:<port>`, so a web page cannot reach it through DNS rebinding.
+    - Upstream hosts are a fixed allowlist: `updates.discord.com`,
+      `dl.discordapp.net`, `dl2.discordapp.net` and single-label subdomains of
+      `dl2.discordapp.net` (for example `stable.dl2.discordapp.net`). The rest of
+      `discordapp.net` is excluded because it serves user uploads. Targets with dot
+      segments, encoded slashes, backslashes or NUL, or non-printable characters are
+      refused.
+    - Upstream connections are TLS 1.3 only, with normal certificate and hostname
+      validation against Node's default trust store; names are resolved over DoH,
+      never through the system resolver, and the first packet is fragmented with the
+      active profile.
+    - The update manifest (JSON, at most 4 MiB, requested without compression) is
+      buffered so that absolute `https://` URLs on the allowlisted hosts can be pointed
+      at the relay; nothing else in it changes. Packages are streamed unchanged with
+      backpressure. Hop-by-hop headers are stripped and paths or hostnames are never
+      logged.
+  - **Discord's `settings.json`.** The only change is the `NEW_UPDATE_ENDPOINT` key,
+    pointing at the relay, in the stable, PTB and Canary folders that exist. Other keys
+    and the file's formatting are kept, and the file is written atomically (temporary
+    file + rename). Missing or invalid files are never touched. Before the write, the
+    previous value (absent or the old string) is recorded in `discord-updater.json`;
+    restoring puts exactly that back, and only if the key still holds the value the
+    app wrote, so someone else's later change is left alone. Restoring runs on
+    disconnect, mode or Discord preset off, "Repair network", uninstall
+    (`--restore-network`), quit, and at the next start after a crash. Discord reads
+    the key only at start-up and refuses to save over a settings file changed by
+    someone else since it loaded it, so a running Discord never undoes either change.
+    The trade-off: settings a running Discord changes after the app's edit (such as
+    window position) are not saved until Discord restarts.
+  - **Residual risks of the relay:**
+    - Traffic between Discord and the relay is plain HTTP on loopback. A local
+      process that can read it could also change Discord's files directly.
+    - Only after a crash, until the app starts again, Discord's settings still point
+      at a port nobody listens on. A local program could bind it and hand Discord a
+      manifest of its choosing; package hashes come from that manifest, so they would
+      not catch it. While the app is running, Windows refuses a second bind to the
+      same address and port (tested with and without `SO_REUSEADDR`).
+    - Update integrity rests on TLS 1.3 with certificate validation to Discord's
+      servers; the relay adds no signature check of its own.
 - The renderer is sandboxed with context isolation; every IPC payload is validated.
 - No telemetry, no accounts, no analytics. Only `settings.json` (plus, while a
-  system setting is changed, the state files `network-state.json` and
-  `system-wide-rules.json`) is stored locally; activity logs live in memory and
+  system setting is changed, the state files `network-state.json`,
+  `system-wide-rules.json` and `discord-updater.json`) is stored locally; activity logs live in memory and
   never contain hostnames or URLs.
 - Release binaries are currently unsigned. Verify downloads against the checksums
   published with each release.

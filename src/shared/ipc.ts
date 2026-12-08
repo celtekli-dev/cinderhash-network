@@ -71,7 +71,12 @@ export type SystemWideErrorCode =
    */
   | "SYSTEM_DNS_FAILED"
   /** Not on Windows. */
-  | "UNSUPPORTED";
+  | "UNSUPPORTED"
+  /**
+   * launchDiscord() with system-wide mode: the local relay for Discord's updater
+   * is not running, or Discord's settings file could not be pointed at it.
+   */
+  | "UPDATE_RELAY_UNAVAILABLE";
 
 export const SYSTEM_WIDE_ERROR_CODES: readonly SystemWideErrorCode[] = [
   "ELEVATION_DECLINED",
@@ -79,6 +84,7 @@ export const SYSTEM_WIDE_ERROR_CODES: readonly SystemWideErrorCode[] = [
   "FORWARDER_PORT_UNAVAILABLE",
   "SYSTEM_DNS_FAILED",
   "UNSUPPORTED",
+  "UPDATE_RELAY_UNAVAILABLE",
 ];
 
 export interface SystemWideSettings {
@@ -178,8 +184,10 @@ export interface CinderhashApi {
   runDiagnostics(): Promise<DiagnosticResult[]>;
 
   /**
-   * Restarts Discord. Requires connected state. With system-wide mode on it is
-   * started normally (DNS already routes it); otherwise with the local proxy as argument.
+   * Restarts Discord. Requires connected state. With system-wide mode routing
+   * Discord it is started normally (DNS routes it) after its updater was pointed
+   * at the local update relay (errorCode "UPDATE_RELAY_UNAVAILABLE" when that
+   * fails); otherwise with the local proxy as argument.
    */
   launchDiscord(): Promise<ActionResult>;
 
@@ -271,6 +279,9 @@ export const LOG_CODES = [
   "NAME_RULES_REMOVED",
   "NAME_RULES_MISSING", // the mode is on but Windows no longer has the app's rules
   "ELEVATION_DECLINED",
+  "UPDATE_RELAY_LISTENING", // detail: address
+  "DISCORD_UPDATER_ROUTED", // detail: number of Discord installs pointed at the relay
+  "DISCORD_UPDATER_RESTORED", // Discord's own update setting is back
 ] as const;
 export type LogCode = (typeof LOG_CODES)[number];
 

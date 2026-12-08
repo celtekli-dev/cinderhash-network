@@ -8,13 +8,13 @@ server in the middle: your traffic still goes straight from your PC to the site.
 
 ## How it works
 
-| Layer              | What the app does                                                                                                |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| DNS blocking       | Resolves names itself over encrypted DNS (DoH: Cloudflare, Google, Quad9, AdGuard)                               |
-| SNI inspection     | Fragments only the first TLS packet (ClientHello) so the hostname cannot be read in one piece                    |
-| System integration | Points Windows at a local PAC file that falls back to a direct connection, so a crash never breaks your internet |
-| Speed              | After the first packet, data is piped untouched; there is no remote server and no added hop                      |
-| Desktop apps       | Optional system-wide mode: Windows rules send only listed app domains to a local DNS server and SNI forwarder    |
+| Layer              | What the app does                                                                                                                                                   |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| DNS blocking       | Resolves names itself over encrypted DNS (DoH: Cloudflare, Google, Quad9, AdGuard)                                                                                  |
+| SNI inspection     | Fragments only the first TLS packet (ClientHello) so the hostname cannot be read in one piece                                                                       |
+| System integration | Points Windows at a local PAC file that falls back to a direct connection, so a crash never breaks your internet                                                    |
+| Speed              | After the first packet, data is piped untouched; there is no remote server and no added hop                                                                         |
+| Desktop apps       | Optional system-wide mode: Windows rules send only listed app domains to a local DNS server and SNI forwarder; Discord's updater goes through a local TLS 1.3 relay |
 
 Profiles: **Auto** (tries the others and keeps the first that works), **Light**
 (TCP split), **Balanced** (TLS record fragmentation), **Strong** (smaller
@@ -39,7 +39,21 @@ without touching your adapters' DNS settings:
    (or HTTP `Host`), refuses anything not on the list, resolves it over DoH,
    sends the first packet fragmented with the active profile and then pipes the
    connection untouched. TLS is never terminated.
-4. Adding or removing rules needs administrator permission: Windows asks once to
+4. Discord's updater only speaks TLS 1.2, and some blocking equipment resets a
+   TLS 1.2 handshake when it sees the server's certificate, which TLS 1.2 sends
+   unencrypted. Splitting the first packet cannot fix that. So while you are connected
+   with the mode on, the app also runs a small update relay on
+   `http://127.0.0.1:18970/` and adds one line (`NEW_UPDATE_ENDPOINT`) to Discord's
+   own `settings.json` (stable, PTB and Canary, whichever exist). Discord then asks the
+   relay for its update list. The relay fetches it from `updates.discord.com` over
+   TLS 1.3 (normal certificate check, first packet fragmented), points the download
+   links in it at itself and streams the packages from Discord's download servers the
+   same way. It only accepts `GET`/`HEAD` and only talks to Discord's update and
+   download hosts. The line is removed, leaving the file as it was, when you
+   disconnect, turn off the mode or the Discord preset, repair the network, uninstall
+   or quit. After a crash it is removed at the next start. Discord reads the line only
+   when it starts, so use "Restart Discord" in the app.
+5. Adding or removing rules needs administrator permission: Windows asks once to
    turn the mode on, once to turn it off, and once each time you apply an edited
    app list (edits are collected and applied with one "Apply the list" click).
    Connecting, disconnecting and starting with Windows never ask.
@@ -51,8 +65,9 @@ without touching your adapters' DNS settings:
 - Diagnostics screen: what is blocked directly and what opens through the app
 - First-run tour (replayable) and an explanation on every control
 - "Repair network" and a full uninstall that restores every setting it touched
-- Optional system-wide mode for desktop apps (Discord desktop and its updater, Roblox,
-  your own domains) that adds name-resolution rules for the listed domains only
+- Optional system-wide mode for desktop apps (Discord desktop and its updater, Roblox's
+  website and TLS 1.3 connections, your own domains) that adds name-resolution rules
+  for the listed domains only
 - Turkish and English interface, synthesized sounds, reduced-motion support
 - Installer and portable builds; no administrator rights required (system-wide
   mode asks when you turn it on or off and when you apply a changed list)
@@ -61,9 +76,16 @@ without touching your adapters' DNS settings:
 
 - Without system-wide mode it works for apps that honour the Windows system proxy
   (all major browsers).
-- **Discord desktop**: its updater ignores system proxies, so without system-wide
-  mode it can stay on "Update failed". Turn system-wide mode on, or use
+- **Discord desktop**: its updater ignores system proxies and only speaks TLS 1.2, so
+  without system-wide mode it can stay on "Update failed". Turn system-wide mode on
+  (the update relay above handles the updater) and use "Restart Discord", or use
   `discord.com/app` in a browser.
+- **Other desktop programs that only speak TLS 1.2**: where the blocking equipment
+  resets TLS 1.2 handshakes on the server's unencrypted certificate, the forwarder
+  cannot help, because that certificate comes from the server after the fragmented
+  first packet. Only Discord's updater has a relay. For **Roblox** this means the
+  website and everything that uses TLS 1.3 work; desktop parts that only speak
+  TLS 1.2 may still fail.
 - System-wide mode only carries TCP ports 443 and 80 of listed domains (port 80 only
   if it is free). Other ports on those names do not work while connected.
 - While system-wide mode is on and the app is not running, the listed domains do not
@@ -89,7 +111,7 @@ pnpm dev        # run the app
 pnpm test       # unit tests
 pnpm lint && pnpm typecheck
 pnpm smoke      # real-network engine test (does not touch system settings)
-pnpm smoke:system-wide  # local DNS server + forwarder on real ports (no admin, nothing changed in Windows)
+pnpm smoke:system-wide  # local DNS server + forwarder + update relay on real ports (no admin, nothing changed in Windows or Discord)
 pnpm dist       # build installer + portable exe into dist/
 ```
 
@@ -134,7 +156,22 @@ Arada bir VPN sunucusu yoktur: trafiğiniz bilgisayarınızdan doğrudan siteye 
      HTTP `Host` başlığından) okur, listede olmayanı reddeder, adı DoH ile çözer, ilk
      paketi etkin profile göre parçalayarak gönderir ve bağlantıyı olduğu gibi aktarır.
      TLS asla açılmaz.
-  4. Kural eklemek ve silmek yönetici izni ister: Windows açarken bir, kapatırken bir
+  4. Discord'un güncelleyicisi yalnızca TLS 1.2 konuşur. Bazı engelleme cihazları,
+     TLS 1.2'de şifresiz gelen sunucu sertifikasını görünce bağlantıyı keser; ilk paketi
+     parçalamak bunu çözemez. Bu yüzden mod açıkken bağlandığınızda uygulama
+     `http://127.0.0.1:18970/` üzerinde küçük bir güncelleme aktarıcısı da çalıştırır ve
+     Discord'un kendi `settings.json` dosyasına (stable, PTB ve Canary; hangisi kuruluysa)
+     tek bir satır (`NEW_UPDATE_ENDPOINT`) ekler. Discord güncelleme listesini aktarıcıdan
+     ister; aktarıcı listeyi `updates.discord.com`'dan TLS 1.3 ile (sertifika normal
+     şekilde denetlenir, ilk paket parçalanır) alır, içindeki indirme bağlantılarını
+     kendisine yönlendirir ve paketleri Discord'un indirme sunucularından aynı yolla
+     aktarır. Yalnızca `GET`/`HEAD` kabul eder ve yalnızca Discord'un güncelleme ve
+     indirme sunucularıyla konuşur. Bağlantıyı kestiğinizde, modu ya da Discord ön
+     ayarını kapattığınızda, ağı onardığınızda, kaldırdığınızda veya uygulamadan
+     çıktığınızda satır silinir ve dosya eski haline döner; çökme olursa bir sonraki
+     açılışta silinir. Discord bu satırı yalnızca açılırken okur; bu yüzden uygulamadaki
+     "Discord'u yeniden başlat" düğmesini kullanın.
+  5. Kural eklemek ve silmek yönetici izni ister: Windows açarken bir, kapatırken bir
      ve değiştirilmiş listeyi her uyguladığınızda bir kez sorar (değişiklikler toplanır,
      tek "Listeyi uygula" tıklamasıyla uygulanır). Bağlanma, bağlantıyı kesme ve Windows
      ile başlama izin istemez.
@@ -147,14 +184,16 @@ Arada bir VPN sunucusu yoktur: trafiğiniz bilgisayarınızdan doğrudan siteye 
 - İlk açılışta tanıtım turu (sonradan tekrar izlenebilir) ve her düğmede açıklama
 - "Ağı onar" ve dokunduğu tüm ayarları geri alan tam kaldırma
 - Masaüstü uygulamaları için isteğe bağlı sistem geneli mod (masaüstü Discord ve
-  güncelleyicisi, Roblox, kendi alan adlarınız); yalnızca listedeki adlar için kural ekler
+  güncelleyicisi, Roblox'un sitesi ve TLS 1.3 bağlantıları, kendi alan adlarınız);
+  yalnızca listedeki adlar için kural ekler
 - Kurulum ve taşınabilir sürüm; yönetici izni gerekmez (sistem geneli mod açarken,
   kapatırken ve değişen listeyi uygularken birer kez ister)
 
 ## Bilinen sınırlar
 
 - Sistem geneli mod kapalıyken sistem proxy'sini kullanan uygulamalarda çalışır (tüm yaygın tarayıcılar).
-- **Discord masaüstü:** güncelleyicisi sistem proxy'sini kullanmadığı için sistem geneli mod kapalıyken "Update failed" ekranında kalabilir. Sistem geneli modu açın ya da tarayıcıdan `discord.com/app` kullanın.
+- **Discord masaüstü:** güncelleyicisi sistem proxy'sini kullanmaz ve yalnızca TLS 1.2 konuşur; bu yüzden sistem geneli mod kapalıyken "Update failed" ekranında kalabilir. Sistem geneli modu açıp (güncelleyiciyi yukarıdaki aktarıcı taşır) "Discord'u yeniden başlat"ı kullanın ya da tarayıcıdan `discord.com/app` kullanın.
+- **Yalnızca TLS 1.2 konuşan diğer masaüstü programları:** engelleme cihazı TLS 1.2 bağlantısını sunucunun şifresiz sertifikasını görünce kesiyorsa yönlendirici yardımcı olamaz; o sertifika parçalanan ilk paketten sonra sunucudan gelir. Aktarıcı yalnızca Discord'un güncelleyicisi için vardır. **Roblox** için bu şu demek: site ve TLS 1.3 kullanan her şey çalışır; yalnızca TLS 1.2 konuşan masaüstü parçaları yine de açılmayabilir.
 - Sistem geneli mod listedeki alan adlarının yalnızca TCP 443 ve 80 portlarını taşır (80 yalnızca boşsa). Bağlıyken bu adlarda başka portlar çalışmaz.
 - Sistem geneli mod açıkken uygulama çalışmıyorsa listedeki adlar hiç çözülmez (`127.0.0.1:53`'te yanıt veren yoktur). Diğer adlar etkilenmez.
 - Windows'un çözücüsünü kullanmayan programlar (`nslookup`, kendi çözücüsü ya da kendi DNS-over-HTTPS ayarı olan uygulamalar) kurallardan etkilenmez; Windows'un ne çözdüğünü görmek için `Resolve-DnsName` kullanın. Tarayıcılar zaten proxy ile çalışır.

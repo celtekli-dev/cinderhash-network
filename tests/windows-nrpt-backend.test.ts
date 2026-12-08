@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -108,8 +109,10 @@ describe.runIf(process.platform === "win32")("windows-nrpt-backend on this machi
     const table = await new WindowsNrptBackend({ workDir: dir }).read();
     expect(typeof table.policyRulesPresent).toBe("boolean");
     for (const rule of table.rules) expect(rule.id).toMatch(/^\{[0-9a-f-]{36}\}$/i);
-    // A dev machine must not carry leftovers of ours.
-    expect(table.rules.filter(isOurRule)).toEqual([]);
+    // A dev machine must not carry leftovers of ours. Rules the installed app recorded are the
+    // user's active system-wide mode, not leftovers.
+    const recorded = existsSync(join(process.env.APPDATA ?? "", "Cinderhash Network", "system-wide-rules.json"));
+    if (!recorded) expect(table.rules.filter(isOurRule)).toEqual([]);
   }, 60_000);
 
   it("accepts a valid request and rejects tampered or malformed ones (check mode)", async () => {
