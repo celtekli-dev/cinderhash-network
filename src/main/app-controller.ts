@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
+import { setTimeout as sleep } from "node:timers/promises";
 import { app, Menu, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
 import { APP_PRESETS, appDomainList, isCoveredBy, splitRequiredDomains } from "@shared/app-domains";
 import {
@@ -15,7 +16,18 @@ import {
 import { loadAppIcon, trayImage } from "./app-icon";
 import { isSafeDataDir, scheduleDataRemoval, uninstallerPath } from "./cleanup-helper";
 import { findDiscordInstalls, relaunchDiscord } from "./discord";
-import { createDiscordUpdateEndpoint, type DiscordUpdateEndpoint } from "./discord-update-endpoint";
+import {
+  createDiscordUpdateEndpoint,
+  type DiscordUpdateEndpoint,
+  type DiscordVariant,
+} from "./discord-update-endpoint";
+import {
+  judgeDiscordUpdater,
+  readDiscordProcesses,
+  readUpdaterLog,
+  UPDATER_CHECK_INTERVAL_MS,
+  updaterLogPath,
+} from "./discord-updater-watch";
 import { Engine, type EngineConfig, type SystemWideConfig } from "./engine/engine";
 import { LogBook } from "./engine/log-book";
 import { ElevationDeclinedError, type NrptController } from "./engine/nrpt-rules";
@@ -69,6 +81,8 @@ export class AppController implements IpcBackend {
   /** Relay URL Discord's settings were last brought to (null = Discord's own value; undefined = not yet). */
   #discordUpdaterTarget: string | null | undefined = undefined;
   #discordUpdaterQueue: Promise<unknown> = Promise.resolve();
+  /** Variants restarted for a hung update screen in this session (at most once each). */
+  readonly #discordRestarted = new Set<DiscordVariant>();
   readonly #distribution: Distribution = detectDistribution();
   #icon: NativeImage | null = null;
   #window: BrowserWindow | null = null;
@@ -477,8 +491,10 @@ export class AppController implements IpcBackend {
       try {
         if (target !== null) {
           const routed = await updater.set(target);
-          if (previous !== target && routed.length > 0)
+          if (previous !== target && routed.length > 0) {
             this.#log("info", "DISCORD_UPDATER_ROUTED", String(routed.length));
+            void this.#restartStuckDiscord(routed, target, Date.now());
+          }
         } else if ((await updater.restore()).length > 0) {
           this.#log("info", "DISCORD_UPDATER_RESTORED");
         }
@@ -490,6 +506,49 @@ export class AppController implements IpcBackend {
     });
     this.#discordUpdaterQueue = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Discord reads the update endpoint only when it opens: one opened before the relay URL was
+   * written (at logon both start within seconds) hangs on its update screen. Watched for a
+   * minute after the write; restarted once, without taking the focus, when it is stuck. A
+   * Discord past its updater is never touched (see discord-updater-watch.ts).
+   */
+  async #restartStuckDiscord(variants: readonly DiscordVariant[], target: string, writtenAt: number): Promise<void> {
+    const appData = app.getPath("appData");
+    const installs = findDiscordInstalls().filter(
+      (install) => variants.includes(install.variant) && !this.#discordRestarted.has(install.variant),
+    );
+    await Promise.all(
+      installs.map(async (install) => {
+        // Stops as soon as Discord is no longer routed through this relay URL or the option is off.
+        while (this.#discordUpdaterTarget === target && this.#settings.get().restartStuckDiscord) {
+          let verdict;
+          try {
+            const [processes, log] = await Promise.all([
+              readDiscordProcesses(install),
+              readUpdaterLog(updaterLogPath(appData, install.variant)),
+            ]);
+            verdict = judgeDiscordUpdater({ processes, log, writtenAt, now: Date.now() });
+          } catch {
+            return;
+          }
+          if (verdict.action === "leave") return;
+          if (verdict.action === "restart") {
+            if (this.#discordRestarted.has(install.variant) || this.#discordUpdaterTarget !== target) return;
+            this.#discordRestarted.add(install.variant);
+            try {
+              await relaunchDiscord(install, null, { startInactive: true });
+              this.#log("info", "DISCORD_RESTARTED_FOR_UPDATE", install.variant);
+            } catch {
+              // Discord stays as it was; the user can still restart it from the app.
+            }
+            return;
+          }
+          await sleep(UPDATER_CHECK_INTERVAL_MS);
+        }
+      }),
+    );
   }
 
   /** Discord's names are in the applied rules and in the current list, and the forwarder runs. */

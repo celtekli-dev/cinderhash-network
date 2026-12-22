@@ -150,6 +150,16 @@ export function SystemWideSection() {
             onChange={(value) => setPreset(id, value)}
           />
         ))}
+        <ToggleRow
+          label={copy.restartStuckDiscord}
+          hint={copy.restartStuckDiscordHint}
+          checked={settings.restartStuckDiscord}
+          onChange={(value) => {
+            sound.play("click");
+            void update({ restartStuckDiscord: value });
+          }}
+          disabled={!systemWide.presets.discord}
+        />
       </div>
 
       <CustomDomains selection={systemWide} onChange={(customDomains) => saveSelection({ customDomains })} />

@@ -232,6 +232,9 @@ export const tr = {
           hint: "roblox.com ve rbxcdn.com adresleri. Roblox web sitesi bu yolla açılır; masaüstü Roblox'un eski TLS 1.2 bağlantısı kuran bölümleri çalışmayabilir.",
         },
       },
+      restartStuckDiscord: "Güncelleme ekranında takılan Discord'u yeniden başlat",
+      restartStuckDiscordHint:
+        "Discord güncelleme yolunu yalnızca açılırken okur. Uygulama bağlanmadan önce açıldıysa (örneğin oturum açar açmaz) güncelleme ekranında takılabilir; uygulama onu bir kez, odağı çalmadan yeniden başlatır. Açık olan Discord'a asla dokunulmaz.",
       customTitle: "Ek adresler",
       customHint:
         "Başka bir oyun ya da uygulama da engelliyse adresini ekle (ör. ornek-oyun.com). Alt adresleri de kapsar.",
@@ -436,6 +439,7 @@ export const tr = {
     DISCORD_UPDATER_ROUTED: (detail: string) =>
       `Discord'un güncelleme denetimi uygulamaya yönlendirildi (${detail} kurulum)`,
     DISCORD_UPDATER_RESTORED: () => "Discord'un güncelleme ayarı eski haline döndü",
+    DISCORD_RESTARTED_FOR_UPDATE: () => "Discord güncelleme ekranında takılmıştı, yeniden başlatıldı",
     FIRST_FLIGHT_FALLBACK: (detail: string) =>
       detail === "passthrough"
         ? "Bir site hiçbir atlatma yöntemini kabul etmedi; bağlantıları birkaç dakika değiştirilmeden gidiyor"

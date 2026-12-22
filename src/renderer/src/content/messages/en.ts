@@ -231,6 +231,9 @@ export const en: Messages = {
           hint: "The roblox.com and rbxcdn.com addresses. The Roblox website opens this way; parts of desktop Roblox that use the older TLS 1.2 may not work.",
         },
       },
+      restartStuckDiscord: "Restart Discord if its update screen hangs",
+      restartStuckDiscordHint:
+        "Discord reads its update route only when it opens. If it opened before the app connected (e.g. right after you sign in), it can hang on the update screen; the app then restarts it once, without taking the focus. An open Discord is never touched.",
       customTitle: "Extra addresses",
       customHint:
         "If another game or app is blocked too, add its address (e.g. example-game.net). Its subdomains are included.",
@@ -434,6 +437,7 @@ export const en: Messages = {
     DISCORD_UPDATER_ROUTED: (detail: string) =>
       `Discord's update check now goes through the app (${detail} install(s))`,
     DISCORD_UPDATER_RESTORED: () => "Discord's update setting is back to its own value",
+    DISCORD_RESTARTED_FOR_UPDATE: () => "Discord hung on its update screen and was restarted",
     FIRST_FLIGHT_FALLBACK: (detail: string) =>
       detail === "passthrough"
         ? "A site refused every bypass method; its connections go out unmodified for a few minutes"

@@ -31,16 +31,23 @@ export function findDiscordInstalls(
  * direct connection when our proxy is gone, so Discord keeps working after
  * the user disconnects or quits. port null = a plain start (system-wide mode:
  * the local DNS server already routes every Discord process, updater included).
+ * startInactive: open without taking the focus, like Discord's own start at logon.
  */
-export function discordLaunchArgs(install: DiscordInstall, port: number | null): string[] {
-  if (port === null) return ["--processStart", install.exeName];
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("Invalid port");
-  return [
-    "--processStart",
-    install.exeName,
-    "--process-start-args",
-    `--proxy-server=http://127.0.0.1:${port},direct://`,
-  ];
+export function discordLaunchArgs(
+  install: DiscordInstall,
+  port: number | null,
+  options: { startInactive?: boolean } = {},
+): string[] {
+  const discordArgs: string[] = [];
+  if (port !== null) {
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new RangeError("Invalid port");
+    discordArgs.push(`--proxy-server=http://127.0.0.1:${port},direct://`);
+  }
+  if (options.startInactive) discordArgs.push("--start-inactive");
+  const args = ["--processStart", install.exeName];
+  // Update.exe passes this one string on to Discord.
+  if (discordArgs.length > 0) args.push("--process-start-args", discordArgs.join(" "));
+  return args;
 }
 
 function systemTool(name: string): string {
@@ -58,8 +65,12 @@ function killProcess(exeName: string): Promise<void> {
 }
 
 /** Closes the running client and starts it again, routed through the local proxy unless port is null. */
-export async function relaunchDiscord(install: DiscordInstall, port: number | null): Promise<void> {
-  const args = discordLaunchArgs(install, port);
+export async function relaunchDiscord(
+  install: DiscordInstall,
+  port: number | null,
+  options: { startInactive?: boolean } = {},
+): Promise<void> {
+  const args = discordLaunchArgs(install, port, options);
   await killProcess(install.exeName);
   await sleep(1500);
   await new Promise<void>((resolve, reject) => {

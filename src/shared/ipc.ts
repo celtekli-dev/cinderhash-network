@@ -109,6 +109,11 @@ export interface Settings {
   launchAtStartup: boolean;
   /** With launchAtStartup: open the window at that start instead of staying hidden in the tray. */
   openWindowAtStartup: boolean;
+  /**
+   * System-wide mode with Discord: restart a Discord that opened before the relay URL was
+   * written and hangs on its update screen (once, quietly; never one past its updater).
+   */
+  restartStuckDiscord: boolean;
   /** Closing the window hides to tray instead of quitting. */
   minimizeToTray: boolean;
   soundEnabled: boolean;
@@ -126,6 +131,7 @@ export const DEFAULT_SETTINGS: Settings = {
   autoConnect: false,
   launchAtStartup: false,
   openWindowAtStartup: false,
+  restartStuckDiscord: true,
   minimizeToTray: true,
   soundEnabled: true,
   soundVolume: 0.6,
@@ -286,6 +292,7 @@ export const LOG_CODES = [
   "DISCORD_UPDATER_ROUTED", // detail: number of Discord installs pointed at the relay
   "DISCORD_UPDATER_RESTORED", // Discord's own update setting is back
   "FIRST_FLIGHT_FALLBACK", // detail: strategy a site needed instead of the profile (never the site)
+  "DISCORD_RESTARTED_FOR_UPDATE", // detail: Discord variant; it hung on its update screen
 ] as const;
 export type LogCode = (typeof LOG_CODES)[number];
 

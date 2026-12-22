@@ -50,6 +50,7 @@ export const settingsSchema = z.object({
   autoConnect: z.boolean(),
   launchAtStartup: z.boolean(),
   openWindowAtStartup: z.boolean(),
+  restartStuckDiscord: z.boolean(),
   minimizeToTray: z.boolean(),
   soundEnabled: z.boolean(),
   soundVolume: z.number().min(0).max(1),
@@ -69,6 +70,7 @@ const lenientSettingsSchema = z.object({
   launchAtStartup: z.boolean().catch(DEFAULT_SETTINGS.launchAtStartup),
   // Settings files from before this option have no such key: undefined falls back to the default.
   openWindowAtStartup: z.boolean().catch(DEFAULT_SETTINGS.openWindowAtStartup),
+  restartStuckDiscord: z.boolean().catch(DEFAULT_SETTINGS.restartStuckDiscord),
   minimizeToTray: z.boolean().catch(DEFAULT_SETTINGS.minimizeToTray),
   soundEnabled: z.boolean().catch(DEFAULT_SETTINGS.soundEnabled),
   soundVolume: z.number().min(0).max(1).catch(DEFAULT_SETTINGS.soundVolume),

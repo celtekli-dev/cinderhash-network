@@ -60,3 +60,13 @@ describe("settings: window at startup", () => {
     expect(settingsPatchSchema.safeParse({ openWindowAtStartup: "true" }).success).toBe(false);
   });
 });
+
+describe("settings: restarting a stuck Discord", () => {
+  it("is on by default, also for settings files from before the option", () => {
+    const { restartStuckDiscord: _omit, ...old } = DEFAULT_SETTINGS;
+    expect(DEFAULT_SETTINGS.restartStuckDiscord).toBe(true);
+    expect(parseStoredSettings(old).restartStuckDiscord).toBe(true);
+    expect(settingsPatchSchema.safeParse({ restartStuckDiscord: false }).success).toBe(true);
+    expect(settingsPatchSchema.safeParse({ restartStuckDiscord: 0 }).success).toBe(false);
+  });
+});
