@@ -1,7 +1,8 @@
 import { EventEmitter } from "node:events";
 import net from "node:net";
 import type { TrafficStats } from "@shared/ipc";
-import { classifyFirstFlight, passthrough, planFirstFlight, planHttpFlight } from "./first-flight";
+import { classifyFirstFlight, planFirstFlight, planHttpFlight } from "./first-flight";
+import { FALLBACK_SILENCE_MS, sendAdaptiveFlight, StrategyCache } from "./flight-fallback";
 import {
   buildOriginRequest,
   findHeadEnd,
@@ -32,6 +33,13 @@ export interface ProxyServerOptions {
   connectTimeoutMs?: number;
   /** How long to wait for the rest of a partially received first flight. */
   firstFlightWaitMs?: number;
+  /**
+   * What TLS hosts needed instead of the profile (see flight-fallback.ts); shared
+   * with the SNI forwarder. null = no fallback, every hello goes out once.
+   */
+  strategies?: StrategyCache | null;
+  /** Silence after a ClientHello before a gentler strategy joins the race. */
+  fallbackSilenceMs?: number;
 }
 
 export class PortUnavailableError extends Error {
@@ -45,18 +53,22 @@ type ProxyEvents = { error: [Error] };
  * After the first client flight has been forwarded, sockets are simply piped.
  */
 export class ProxyServer extends EventEmitter<ProxyEvents> {
-  readonly #options: Required<Omit<ProxyServerOptions, "resolver" | "getProfile">>;
+  readonly #options: Required<Omit<ProxyServerOptions, "resolver" | "getProfile" | "strategies">>;
   readonly #resolver: Resolver;
   readonly #getProfile: () => BypassProfile;
+  readonly #strategies: StrategyCache | null;
   #server: net.Server | null = null;
   #port: number | null = null;
   readonly #clients = new Set<net.Socket>();
+  /** Upstream connections whose first flight is not settled yet (not in the tunnel set). */
+  readonly #pendingUpstreams = new Set<net.Socket>();
   readonly #tunnels: TunnelSet;
 
   constructor(options: ProxyServerOptions) {
     super();
     this.#resolver = options.resolver;
     this.#getProfile = options.getProfile;
+    this.#strategies = options.strategies === undefined ? new StrategyCache() : options.strategies;
     this.#options = {
       preferredPort: options.preferredPort ?? DEFAULT_PROXY_PORT,
       allowLoopbackTargets: options.allowLoopbackTargets ?? false,
@@ -64,6 +76,7 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
       headTimeoutMs: options.headTimeoutMs ?? 15_000,
       connectTimeoutMs: options.connectTimeoutMs ?? 10_000,
       firstFlightWaitMs: options.firstFlightWaitMs ?? 1500,
+      fallbackSilenceMs: options.fallbackSilenceMs ?? FALLBACK_SILENCE_MS,
     };
     this.#tunnels = new TunnelSet(this.#options.idleTimeoutMs);
   }
@@ -100,6 +113,8 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
     if (!server) return;
     const closed = new Promise<void>((resolve) => server.close(() => resolve()));
     this.#tunnels.closeAll();
+    for (const upstream of [...this.#pendingUpstreams]) upstream.destroy();
+    this.#pendingUpstreams.clear();
     for (const client of [...this.#clients]) client.destroy();
     await closed;
   }
@@ -185,10 +200,15 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
     }
     const upstream = await this.#openUpstream(client, target.host, target.port);
     if (!upstream) return;
-    this.#attach(client, upstream);
     client.write("HTTP/1.1 200 Connection Established\r\n\r\n");
-    upstream.pipe(client);
-    await this.#forwardFirstFlight(client, upstream, rest);
+    await this.#forwardFirstFlight(client, upstream, rest, target);
+  }
+
+  #connectAgain(host: string, port: number): Promise<net.Socket> {
+    return connectUpstream(host, port, this.#resolver, {
+      timeoutMs: this.#options.connectTimeoutMs,
+      blockLoopback: !this.#options.allowLoopbackTargets,
+    });
   }
 
   /** Connects upstream or answers the client with an error; null means "handled". */
@@ -215,25 +235,68 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
   }
 
   /**
-   * Waits for the client's first flight (e.g. a TLS ClientHello), sends it
-   * fragmented according to the active profile, then pipes the rest.
+   * Waits for the client's first flight (e.g. a TLS ClientHello) and sends it
+   * fragmented according to the active profile, then pipes the rest. A TLS
+   * hello goes through sendAdaptiveFlight (gentler retries when the server
+   * resets it); a server that speaks first (SSH, SMTP...) is relayed as is.
    */
-  #forwardFirstFlight(client: net.Socket, upstream: net.Socket, initial: Buffer): Promise<void> {
+  #forwardFirstFlight(
+    client: net.Socket,
+    upstream: net.Socket,
+    initial: Buffer,
+    target: { host: string; port: number },
+  ): Promise<void> {
     return new Promise((resolve) => {
       let data = initial;
       let waitTimer: NodeJS.Timeout | undefined;
       let flushed = false;
+      let serverSpoke = false;
+      this.#pendingUpstreams.add(upstream);
 
+      const stopWatchingUpstream = (): void => {
+        upstream.off("data", onUpstreamData);
+        upstream.off("close", onUpstreamGone);
+        upstream.off("error", onUpstreamGone);
+        upstream.pause();
+        this.#pendingUpstreams.delete(upstream);
+      };
       const flush = (clientEnded: boolean): void => {
         if (flushed) return;
         flushed = true;
         clearTimeout(waitTimer);
         client.off("data", onData);
         client.off("end", onEnd);
+        client.off("close", onClientClose);
         client.pause();
-        const flight = classifyFirstFlight(data);
-        const plan = flight.kind === "incomplete" ? passthrough(data) : planFirstFlight(data, this.#getProfile());
-        writePlan(upstream, plan).then(
+        stopWatchingUpstream();
+        if (client.destroyed || upstream.destroyed || !this.#server) {
+          client.destroy();
+          upstream.destroy();
+          resolve();
+          return;
+        }
+        const profile = this.#getProfile();
+        if (this.#strategies && !serverSpoke && classifyFirstFlight(data).kind === "tls") {
+          void sendAdaptiveFlight({
+            client,
+            firstFlight: data,
+            clientEnded,
+            upstream,
+            reconnect: () => this.#connectAgain(target.host, target.port),
+            profile,
+            cache: this.#strategies,
+            cacheKey: `${target.host.toLowerCase()}:${String(target.port)}`,
+            tunnels: this.#tunnels,
+            pending: this.#pendingUpstreams,
+            isOpen: () => this.#server !== null,
+            silenceMs: this.#options.fallbackSilenceMs,
+          }).then(() => resolve());
+          return;
+        }
+        this.#attach(client, upstream);
+        upstream.pipe(client);
+        // An incomplete flight is classified as such by planFirstFlight too: it goes out untouched.
+        writePlan(upstream, planFirstFlight(data, profile)).then(
           () => {
             if (clientEnded) upstream.end();
             else if (!client.destroyed && !upstream.destroyed) client.pipe(upstream);
@@ -258,14 +321,38 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
         evaluate();
       };
       const onEnd = (): void => flush(true);
+      const onClientClose = (): void => {
+        if (flushed) return;
+        flushed = true;
+        clearTimeout(waitTimer);
+        stopWatchingUpstream();
+        upstream.destroy();
+        resolve();
+      };
+      // The server talks before the client: not a TLS hello to adapt, so relay plainly from here.
+      function onUpstreamData(chunk: Buffer): void {
+        serverSpoke = true;
+        upstream.pause();
+        upstream.unshift(chunk);
+        flush(false);
+      }
+      const onUpstreamGone = (): void => {
+        if (flushed) return;
+        flushed = true;
+        clearTimeout(waitTimer);
+        stopWatchingUpstream();
+        upstream.destroy();
+        client.destroy();
+        resolve();
+      };
 
+      upstream.on("data", onUpstreamData);
+      upstream.once("close", onUpstreamGone);
+      upstream.on("error", onUpstreamGone);
       if (evaluate()) return;
       client.on("data", onData);
       client.once("end", onEnd);
-      client.once("close", () => {
-        clearTimeout(waitTimer);
-        resolve();
-      });
+      client.once("close", onClientClose);
       client.resume();
     });
   }

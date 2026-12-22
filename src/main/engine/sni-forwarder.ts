@@ -1,6 +1,7 @@
 import net from "node:net";
 import type { TrafficStats } from "@shared/ipc";
 import { MAX_FIRST_FLIGHT, planFirstFlight } from "./first-flight";
+import { FALLBACK_SILENCE_MS, sendAdaptiveFlight, StrategyCache } from "./flight-fallback";
 import { findHeadEnd, MAX_HEAD_BYTES, parseAuthority, parseRequestHead } from "./http-head";
 import { writePlan } from "./segment-writer";
 import { parseClientHello } from "./tls-client-hello";
@@ -30,6 +31,9 @@ export interface SniForwarderOptions {
   firstFlightTimeoutMs?: number;
   connectTimeoutMs?: number;
   idleTimeoutMs?: number;
+  /** What TLS hosts needed instead of the profile (shared with the proxy). null = no fallback. */
+  strategies?: StrategyCache | null;
+  fallbackSilenceMs?: number;
 }
 
 export class ForwarderPortUnavailableError extends Error {
@@ -57,7 +61,10 @@ export class SniForwarder {
   readonly #allowLoopbackTargets: boolean;
   readonly #firstFlightTimeoutMs: number;
   readonly #connectTimeoutMs: number;
+  readonly #strategies: StrategyCache | null;
+  readonly #fallbackSilenceMs: number;
   readonly #tunnels: TunnelSet;
+  /** Clients before their tunnel exists, and upstream attempts not yet in a tunnel. */
   readonly #pending = new Set<net.Socket>();
   #servers: Partial<Record<Mode, net.Server>> = {};
   #ports: Record<Mode, number | null> = { tls: null, http: null };
@@ -74,6 +81,8 @@ export class SniForwarder {
     this.#allowLoopbackTargets = options.allowLoopbackTargets ?? false;
     this.#firstFlightTimeoutMs = options.firstFlightTimeoutMs ?? 10_000;
     this.#connectTimeoutMs = options.connectTimeoutMs ?? 10_000;
+    this.#strategies = options.strategies === undefined ? new StrategyCache() : options.strategies;
+    this.#fallbackSilenceMs = options.fallbackSilenceMs ?? FALLBACK_SILENCE_MS;
     this.#tunnels = new TunnelSet(options.idleTimeoutMs ?? 5 * 60_000);
   }
 
@@ -152,13 +161,37 @@ export class SniForwarder {
   }
 
   async #forward(client: net.Socket, host: string, firstFlight: Buffer, mode: Mode): Promise<void> {
-    const upstream = await connectUpstream(host, this.#upstreamPorts[mode], this.#resolver, {
-      timeoutMs: this.#connectTimeoutMs,
-      blockLoopback: !this.#allowLoopbackTargets,
-    });
+    const port = this.#upstreamPorts[mode];
+    const connect = (): Promise<net.Socket> =>
+      connectUpstream(host, port, this.#resolver, {
+        timeoutMs: this.#connectTimeoutMs,
+        blockLoopback: !this.#allowLoopbackTargets,
+      });
+    const upstream = await connect();
     if (client.destroyed || !this.#servers.tls) {
       upstream.destroy();
       client.destroy();
+      return;
+    }
+    if (mode === "tls" && this.#strategies) {
+      upstream.pause();
+      // The client stays in #pending until an attempt wins, so close() still reaches it.
+      const result = await sendAdaptiveFlight({
+        client,
+        firstFlight,
+        clientEnded: false,
+        upstream,
+        reconnect: connect,
+        profile: this.#getProfile(),
+        cache: this.#strategies,
+        cacheKey: `${host}:${String(port)}`,
+        tunnels: this.#tunnels,
+        pending: this.#pending,
+        isOpen: () => this.#servers.tls !== undefined,
+        silenceMs: this.#fallbackSilenceMs,
+      });
+      this.#pending.delete(client);
+      if (result) client.resume();
       return;
     }
     this.#pending.delete(client);

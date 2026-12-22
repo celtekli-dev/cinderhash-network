@@ -22,6 +22,7 @@ import {
   type DnsTransport,
 } from "./dns-server";
 import { DomainMatcher } from "./domain-matcher";
+import { StrategyCache } from "./flight-fallback";
 import { pacUrl } from "./pac";
 import { selectProfile, type ProbeFn } from "./profile-prober";
 import { DEFAULT_PROXY_PORT, PortUnavailableError, ProxyServer } from "./proxy-server";
@@ -137,6 +138,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   #forwarder: SniForwarder | null = null;
   /** Discord's updater (TLS 1.2 only) is pointed at it while connected; see update-relay.ts. */
   #relay: UpdateRelay | null = null;
+  /** Per-host first-flight strategies of this connection (proxy and forwarder); memory only, cleared on disconnect. */
+  readonly #strategies = new StrategyCache();
 
   constructor(options: EngineOptions) {
     super();
@@ -362,6 +365,7 @@ export class Engine extends EventEmitter<EngineEvents> {
       getProfile: () => this.#activeProfile ?? "balanced",
       preferredPort: this.#preferredPort,
       allowLoopbackTargets: this.#allowLoopbackTargets,
+      strategies: this.#strategies,
     });
     server.on("error", () => {
       if (this.#server === server) void this.#fail("UNKNOWN");
@@ -454,6 +458,7 @@ export class Engine extends EventEmitter<EngineEvents> {
     this.#connectedAt = null;
     if (server) await server.close();
     resolver?.close();
+    this.#strategies.clear();
   }
 
   #dnsPolicy(): DnsPolicy {
@@ -485,6 +490,7 @@ export class Engine extends EventEmitter<EngineEvents> {
       upstreamTlsPort: network.upstreamTlsPort,
       upstreamHttpPort: network.upstreamHttpPort,
       allowLoopbackTargets: this.#allowLoopbackTargets,
+      strategies: this.#strategies,
     });
   }
 
