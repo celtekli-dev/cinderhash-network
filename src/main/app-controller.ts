@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { app, clipboard, Menu, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
+import { app, clipboard, Menu, session, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
 import { APP_PRESETS, appDomainList, isCoveredBy, splitRequiredDomains } from "@shared/app-domains";
 import {
   CONTACT_DISCORD,
@@ -120,7 +120,8 @@ export class AppController implements IpcBackend {
       mode: updateMode,
       currentVersion: app.getVersion(),
       // Loaded on the first check, not at startup.
-      loadUpdater: updateMode === "off" ? null : async () => (await import("./update-source")).createAutoUpdater(),
+      loadUpdater:
+        updateMode === "off" ? null : async () => (await import("./update-source")).createAutoUpdater(session),
       log: this.#log,
       // The installer terminates a running app: restore everything first, exactly as on quit.
       beforeInstall: () => this.shutdown(),
@@ -369,6 +370,11 @@ export class AppController implements IpcBackend {
 
   installUpdate(): Promise<ActionResult> {
     return this.#updates.install();
+  }
+
+  /** Normal quit, after shutdown(): starts a downloaded update if automatic updates are on. */
+  installUpdateOnQuit(): Promise<void> {
+    return this.#updates.installOnQuit();
   }
 
   async copyContact(): Promise<ActionResult> {

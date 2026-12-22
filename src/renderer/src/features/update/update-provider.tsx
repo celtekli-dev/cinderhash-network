@@ -37,7 +37,18 @@ export function useUpdateStatus(): UpdateStatus | null {
 export function updateNeedsAttention(status: UpdateStatus | null): boolean {
   if (!status) return false;
   return (
-    (status.mode === "auto" && status.state === "ready") || (status.mode === "notify" && status.state === "available")
+    (status.mode === "auto" && (status.state === "ready" || automaticUpdateFailed(status))) ||
+    (status.mode === "notify" && status.state === "available")
+  );
+}
+
+/** A newer version exists but the installed build could not get it ready: offer the release page. */
+export function automaticUpdateFailed(status: UpdateStatus): boolean {
+  return (
+    status.mode === "auto" &&
+    status.state === "error" &&
+    status.availableVersion !== null &&
+    (status.errorCode === "DOWNLOAD_FAILED" || status.errorCode === "VERIFY_FAILED")
   );
 }
 

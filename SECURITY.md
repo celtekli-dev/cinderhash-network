@@ -96,31 +96,57 @@ You can expect a first response within 7 days.
       servers; the relay adds no signature check of its own.
 - **Automatic updates** (electron-updater 6.8, on by default, Settings → "Update
   automatically"; development builds never check):
-  - The only server contacted is GitHub: `github.com` for the release feed
-    (`releases.atom`, `releases/latest`) and `latest.yml`, and GitHub's download server
-    (`*.githubusercontent.com`, reached by GitHub's redirects) for the installer and its
-    `.blockmap`. Plain HTTPS `GET` requests through an in-memory Electron session
-    (`electron-updater` partition, no cookies kept).
-  - Nothing about the user is sent. electron-updater sends a random per-install ID (kept in
-    `.updaterId` in the app data folder) as `x-user-staging-id` for staged rollouts; the app
-    replaces it with an all-zero constant through `requestHeaders`, never creates the file
-    and does not use staged rollouts. electron-updater's own console logging is off; the
-    activity log gets codes and version numbers only.
-  - Integrity: the downloaded installer's SHA-512 must match `latest.yml` (electron-updater
-    refuses update info without a checksum and deletes a file that does not match;
-    differential downloads are verified the same way). The builds are not code-signed, so
-    `app-update.yml` carries no `publisherName` and electron-updater skips its Authenticode
-    check (it only runs when a publisher name is configured). Integrity therefore rests on
-    HTTPS to GitHub plus that checksum, which comes from the same release: whoever can
-    publish a release on this repository can ship an update. Once releases are signed,
-    electron-builder writes the certificate's publisher name into `app-update.yml` and
-    updates must then carry a valid signature from that publisher.
-  - Install: "Restart and install" first runs the normal shutdown (disconnect, restore the
-    Windows proxy setting and Discord's settings; system-wide rules stay on, as on every
+  - **Trust model.** The builds are not code-signed. An automatic update is therefore
+    exactly as trustworthy as downloading the same release from this repository's GitHub
+    Releases page by hand: it rests on HTTPS to GitHub plus the SHA-512 in that release's
+    `latest.yml`, which comes from the same release. Whoever can publish a release on this
+    repository can ship an update. Turning "Update automatically" off stops every automatic
+    contact with GitHub (About → "Check now" still works on request). Each release also
+    publishes `SHA256SUMS.txt` for manual checks.
+  - **Where updates can come from.** The feed is fixed in code (`setFeedURL`: GitHub,
+    `celtekli-dev/cinderhash-network`), so the provider, host or protocol in
+    `app-update.yml` are not used for it. electron-updater only reads `dev-app-update.yml`
+    in unpackaged builds or with `forceDevUpdateConfig`, which is forced off, and it takes no
+    feed from environment variables or command-line arguments (it reads `GH_TOKEN` only for
+    private repositories, which this is not). Every request of its session (the in-memory
+    `electron-updater` partition, no cache or cookies kept) passes a `webRequest` filter that
+    cancels anything except HTTPS on the default port to `github.com`,
+    `release-assets.githubusercontent.com` and `objects.githubusercontent.com` (GitHub's
+    release download hosts). electron-updater follows redirects with a new request each
+    time, so a redirect to another host or to plain HTTP is cancelled too. If GitHub moves its
+    downloads, updates fail closed and the app offers the release page instead.
+  - **No downgrades or pre-releases**: `allowDowngrade` and `allowPrerelease` are off, and
+    the app itself only accepts a version newer than the running one without a pre-release
+    tag.
+  - **Integrity.** electron-updater refuses update info without a checksum and deletes a
+    download whose SHA-512 does not match `latest.yml` (differential downloads are verified
+    the same way). The app keeps that SHA-512 in memory and hashes the installer again right
+    before starting it: for "Restart and install" once before and once after the network is
+    restored, and on quit. A changed or unreadable file is never started
+    (`VERIFY_FAILED`; the next check downloads it again). electron-updater's own
+    install-on-quit is off, because it would start the file without that second check. The
+    installs are per user (no administrator rights), so the cached installer in
+    `%LOCALAPPDATA%\cinderhash-network-updater` sits behind the same account boundary as the
+    installed app itself; the second hash narrows the window between check and start to
+    the moment the installer is spawned. Without a `publisherName` in `app-update.yml`
+    (unsigned builds have none) electron-updater skips its Authenticode check. Once releases
+    are signed, electron-builder writes the certificate's publisher name there and updates
+    must then carry a valid signature from that publisher.
+  - **Privacy.** The only server contacted is GitHub (the hosts above): `releases.atom`,
+    `releases/latest` and `latest.yml` on `github.com`, the installer and its `.blockmap`
+    from the download hosts. Plain HTTPS `GET` requests. Nothing about the user is sent.
+    electron-updater sends a random per-install ID (kept in `.updaterId` in the app data
+    folder) as `x-user-staging-id` for staged rollouts; the app replaces it with an all-zero
+    constant through `requestHeaders`, never creates the file and does not use staged
+    rollouts. electron-updater's own console logging is off; the activity log gets codes
+    and version numbers only.
+  - **Install.** "Restart and install" first runs the normal shutdown (disconnect, restore
+    the Windows proxy setting and Discord's settings; system-wide rules stay on, as on every
     quit), then starts the installer silently, which starts the new version. Without the
-    click, a downloaded update installs when the app quits (only while automatic updates
-    are on; never after "Uninstall app"). The installer terminates a still-running app after
-    about a second, which is why the shutdown runs before it starts.
+    click, a downloaded update installs when the app is quit normally, after the same
+    shutdown (only while automatic updates are on; never after "Uninstall app"). The
+    installer terminates a still-running app after about a second, which is why the
+    shutdown runs before it starts.
   - The portable build cannot replace itself: it only checks the version and links to the
     release page (opened through the `github.com`-only allowlist).
 - The renderer is sandboxed with context isolation; every IPC payload is validated.

@@ -1,4 +1,4 @@
-import { RELEASES_URL, type UpdateStatus } from "@shared/ipc";
+import { isUpdateErrorCode, RELEASES_URL, type UpdateErrorCode, type UpdateStatus } from "@shared/ipc";
 import { ArrowUpRight, RotateCw } from "lucide-react";
 import { useState } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -7,7 +7,7 @@ import type { Messages } from "@/content/messages/tr";
 import { useI18n } from "@/content/i18n";
 import { api } from "@/lib/api";
 import { useAsyncAction } from "@/lib/use-async-action";
-import { openReleasePage } from "./update-provider";
+import { automaticUpdateFailed, openReleasePage } from "./update-provider";
 
 export type UpdateTone = "muted" | "mint" | "ember" | "danger";
 
@@ -39,13 +39,13 @@ export function updateLine(t: Messages, status: UpdateStatus): { text: string; t
 
 /**
  * The action an update state asks for: "Restart and install" for a downloaded update
- * (installed build) or "Open the download page" for a newer release (portable build).
- * Nothing otherwise.
+ * (installed build), or "Open the download page" for a newer release (portable build) and
+ * for one the installed build could not download or verify. Nothing otherwise.
  */
 export function UpdateAction({ status, size = "md" }: { status: UpdateStatus; size?: ButtonProps["size"] }) {
   const { t } = useI18n();
   const install = useAsyncAction(() => api().installUpdate());
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<UpdateErrorCode | null>(null);
   const copy = t.about.updates;
 
   if (status.mode === "auto" && status.state === "ready") {
@@ -60,9 +60,11 @@ export function UpdateAction({ status, size = "md" }: { status: UpdateStatus; si
               icon={RotateCw}
               loading={install.pending}
               onClick={() => {
-                setFailed(false);
+                setFailed(null);
                 void install.run().then((result) => {
-                  if (result && (!result.ok || !result.value.ok)) setFailed(true);
+                  if (!result) return;
+                  const code = result.ok ? result.value.errorCode : undefined;
+                  if (!result.ok || !result.value.ok) setFailed(isUpdateErrorCode(code) ? code : "INSTALL_FAILED");
                 });
               }}
             >
@@ -72,16 +74,17 @@ export function UpdateAction({ status, size = "md" }: { status: UpdateStatus; si
         </Tooltip>
         {failed && (
           <p role="alert" className="text-[12.5px] text-danger">
-            {copy.errors.INSTALL_FAILED}
+            {copy.errors[failed]}
           </p>
         )}
       </div>
     );
   }
 
-  if (status.mode === "notify" && status.state === "available") {
+  const portable = status.mode === "notify" && status.state === "available";
+  if (portable || automaticUpdateFailed(status)) {
     return (
-      <Tooltip content={copy.openReleaseHint}>
+      <Tooltip content={portable ? copy.openReleaseHint : copy.openReleaseHintSetup}>
         {(trigger) => (
           <Button {...trigger} size={size} icon={ArrowUpRight} onClick={() => openReleasePage(RELEASES_URL)}>
             {copy.openRelease}

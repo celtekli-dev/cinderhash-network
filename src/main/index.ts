@@ -26,14 +26,19 @@ function bootstrap(): void {
     if (!argv.includes("--hidden")) controller?.showWindow();
   });
 
-  // Network settings are always restored before the process goes away.
+  // Network settings are always restored before the process goes away; only then may a
+  // downloaded update start (the installer terminates a running app).
   app.on("before-quit", (event) => {
-    if (cleanedUp || !controller) return;
+    const current = controller;
+    if (cleanedUp || !current) return;
     event.preventDefault();
-    void controller.shutdown().finally(() => {
-      cleanedUp = true;
-      app.quit();
-    });
+    void current
+      .shutdown()
+      .then(() => current.installUpdateOnQuit())
+      .finally(() => {
+        cleanedUp = true;
+        app.quit();
+      });
   });
   app.on("window-all-closed", () => app.quit());
 

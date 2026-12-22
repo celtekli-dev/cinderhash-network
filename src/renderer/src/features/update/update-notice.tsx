@@ -1,15 +1,23 @@
 import { ArrowDownToLine } from "lucide-react";
 import { useI18n } from "@/content/i18n";
-import { UpdateAction } from "./update-actions";
+import { UpdateAction, updateLine } from "./update-actions";
 import { updateNeedsAttention, useUpdateStatus } from "./update-provider";
 
-/** Home: a slim notice when a downloaded update waits for a restart, or a newer portable release is out. */
+/**
+ * Home: a slim notice when a downloaded update waits for a restart, a newer portable release is
+ * out, or the installed build could not download or verify a newer release.
+ */
 export function UpdateNotice() {
   const { t } = useI18n();
   const status = useUpdateStatus();
   if (!status || !updateNeedsAttention(status)) return null;
   const version = status.availableVersion ?? "?";
-  const text = status.state === "ready" ? t.home.updateReady(version) : t.home.updateAvailable(version);
+  const text =
+    status.state === "ready"
+      ? t.home.updateReady(version)
+      : status.state === "error"
+        ? updateLine(t, status).text
+        : t.home.updateAvailable(version);
 
   return (
     <section

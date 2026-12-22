@@ -312,7 +312,7 @@ export const tr = {
     builtByLabel: "Cinderhash GitHub sayfasını tarayıcıda aç",
     updates: {
       heading: "Güncellemeler",
-      hint: "Uygulamanın yeni sürümleri GitHub'daki sürüm sayfasından gelir. İndirilen dosyanın SHA-512 özeti kurulmadan önce doğrulanır; tutmazsa kurulmaz.",
+      hint: "Uygulamanın yeni sürümleri yalnızca GitHub'daki sürüm sayfasından, HTTPS ile gelir; eski ya da deneme sürümü kurulmaz. İndirilen dosyanın SHA-512 özeti indirince ve kurmadan hemen önce yeniden denetlenir; tutmazsa kurulmaz. Dosyalar henüz imzalı değil: otomatik güncelleme, aynı sürümü GitHub'dan kendin indirmen kadar güvenilirdir.",
       idle: "Henüz denetlenmedi.",
       checking: "Denetleniyor…",
       upToDate: "Güncelsin, en son sürümü kullanıyorsun.",
@@ -331,10 +331,14 @@ export const tr = {
         "Bağlantıyı keser; ağ ayarlarını ve Discord'un ayarını uygulamadan çıkarken olduğu gibi geri alır, sonra güncellemeyi kurar ve yeni sürümü açar.",
       openRelease: "İndirme sayfasını aç",
       openReleaseHint: "GitHub'daki sürüm sayfasını tarayıcıda açar. Oradan yeni Portable .exe dosyasını indir.",
+      openReleaseHintSetup:
+        "GitHub'daki sürüm sayfasını tarayıcıda açar. Oradan yeni Setup .exe dosyasını indirip çalıştırarak elle güncelleyebilirsin.",
       errors: {
         CHECK_FAILED: "Güncelleme denetlenemedi. İnternet bağlantını kontrol edip sonra tekrar dene.",
         DOWNLOAD_FAILED:
           "Güncelleme indirilemedi ya da doğrulanamadı, bu yüzden kurulmadı. Sonraki denetimde yeniden denenir.",
+        VERIFY_FAILED:
+          "İndirilen güncelleme kurulmadan hemen önceki SHA-512 denetiminden geçemedi, bu yüzden kurulmadı. Sonraki denetimde yeniden indirilir.",
         INSTALL_FAILED: "Güncelleme kurulamadı. Uygulamayı yeniden açıp tekrar dene.",
       } satisfies Record<UpdateErrorCode, string>,
     },
@@ -494,7 +498,9 @@ export const tr = {
         ? "Güncelleme denetlenemedi"
         : detail === "DOWNLOAD_FAILED"
           ? "Güncelleme indirilemedi ya da doğrulanamadı"
-          : "Güncelleme kurulamadı",
+          : detail === "VERIFY_FAILED"
+            ? "İndirilen güncelleme son denetimden geçemedi; kurulmadı"
+            : "Güncelleme kurulamadı",
   } satisfies Record<LogCode, (detail: string) => string>,
 
   units: {

@@ -311,7 +311,7 @@ export const en: Messages = {
     builtByLabel: "Open the Cinderhash GitHub page in your browser",
     updates: {
       heading: "Updates",
-      hint: "New versions of the app come from its release page on GitHub. The SHA-512 checksum of the downloaded file is checked before it is installed; if it doesn't match, nothing is installed.",
+      hint: "New versions come only from the app's release page on GitHub, over HTTPS; older and test versions are never installed. The SHA-512 checksum of the downloaded file is checked after the download and again right before installing; if it doesn't match, nothing is installed. The builds aren't code-signed yet: an automatic update is exactly as trustworthy as downloading the same release from GitHub yourself.",
       idle: "Not checked yet.",
       checking: "Checking…",
       upToDate: "You're up to date.",
@@ -330,10 +330,14 @@ export const en: Messages = {
         "Disconnects, puts your network settings and Discord's setting back exactly as when you quit the app, then installs the update and opens the new version.",
       openRelease: "Open the download page",
       openReleaseHint: "Opens the release page on GitHub in your browser. Download the new Portable .exe there.",
+      openReleaseHintSetup:
+        "Opens the release page on GitHub in your browser. Download the new Setup .exe there and run it to update by hand.",
       errors: {
         CHECK_FAILED: "Couldn't check for updates. Check your internet connection and try again later.",
         DOWNLOAD_FAILED:
           "The update couldn't be downloaded or verified, so nothing was installed. The next check tries again.",
+        VERIFY_FAILED:
+          "The downloaded update failed its SHA-512 check right before installing, so it wasn't installed. The next check downloads it again.",
         INSTALL_FAILED: "The update couldn't be installed. Open the app again and retry.",
       },
     },
@@ -491,7 +495,9 @@ export const en: Messages = {
         ? "Couldn't check for updates"
         : detail === "DOWNLOAD_FAILED"
           ? "Update couldn't be downloaded or verified"
-          : "Update couldn't be installed",
+          : detail === "VERIFY_FAILED"
+            ? "Downloaded update failed its last check; not installed"
+            : "Update couldn't be installed",
   },
 
   units: {

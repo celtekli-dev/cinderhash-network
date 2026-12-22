@@ -207,7 +207,13 @@ export type UpdateState =
   | "up-to-date"
   | "error";
 
-export type UpdateErrorCode = "CHECK_FAILED" | "DOWNLOAD_FAILED" | "INSTALL_FAILED";
+/** VERIFY_FAILED: the downloaded installer no longer matched latest.yml's sha512 right before it was started. */
+export const UPDATE_ERROR_CODES = ["CHECK_FAILED", "DOWNLOAD_FAILED", "VERIFY_FAILED", "INSTALL_FAILED"] as const;
+export type UpdateErrorCode = (typeof UPDATE_ERROR_CODES)[number];
+
+export function isUpdateErrorCode(value: unknown): value is UpdateErrorCode {
+  return (UPDATE_ERROR_CODES as readonly unknown[]).includes(value);
+}
 
 export interface UpdateStatus {
   mode: UpdateMode;
@@ -293,7 +299,9 @@ export interface CinderhashApi {
   /**
    * With a downloaded update ("ready"): restores the network and Discord's settings exactly
    * as on quit, then closes the app and runs the installer, which starts the new version.
-   * errorCode "NOT_READY" without a downloaded update.
+   * The installer is hashed again before and after the restore. errorCode "NOT_READY"
+   * without a downloaded update, "VERIFY_FAILED" if the file no longer matches latest.yml's
+   * sha512 (after the restore the app then quits), "INSTALL_FAILED" if it did not start.
    */
   installUpdate(): Promise<ActionResult>;
 

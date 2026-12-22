@@ -37,10 +37,19 @@ From version 1.1.0 on, the app keeps itself up to date from this repository's
 - **Off switch:** Settings → _Update automatically_. When it is off the app never
   contacts GitHub by itself; About → _Check now_ still works.
 
-Privacy: the update check talks to GitHub only (`github.com` and GitHub's download server
-`*.githubusercontent.com`), and only to read the list of releases and download the new
-version. Nothing about you is sent: electron-updater's per-install rollout ID is replaced
-by a constant and never created. Version 1.0.0 has no updater, so install 1.1.0 once by hand.
+Privacy: the update check talks to GitHub only (`github.com` and GitHub's release download
+hosts on `githubusercontent.com`), HTTPS only, and only to read the list of releases and
+download the new version. Nothing about you is sent: electron-updater's per-install rollout
+ID is replaced by a constant and never created.
+
+Trust: the builds are not code-signed yet, so an automatic update is exactly as trustworthy
+as downloading the same release from the Releases page yourself. The feed is fixed to this
+repository, older versions and pre-releases are refused, and the installer's SHA-512 (from
+the release's `latest.yml`) is checked after the download and again right before it starts;
+each release also lists `SHA256SUMS.txt`. If you prefer to update by hand, turn
+_Update automatically_ off. Details: [SECURITY.md](SECURITY.md).
+
+Version 1.0.0 has no updater, so install 1.1.0 once by hand.
 
 ## How it works
 
@@ -216,11 +225,20 @@ Dosyalar henüz imzalı değildir; Windows SmartScreen ilk açılışta uyarı g
 - **Kapatmak için:** Ayarlar → _Otomatik güncelle_. Kapalıyken uygulama GitHub'a kendiliğinden
   hiç bağlanmaz; Hakkında → _Şimdi denetle_ yine çalışır.
 
-Gizlilik: güncelleme denetimi yalnızca GitHub'la (`github.com` ve GitHub'ın dosya sunucusu
-`*.githubusercontent.com`) konuşur; yalnızca sürüm listesini okumak ve yeni sürümü indirmek
-için. Sizinle ilgili hiçbir şey gönderilmez: electron-updater'ın kuruluma özel dağıtım kimliği
-sabit bir değerle değiştirilir ve hiç oluşturulmaz. 1.0.0 sürümünde güncelleyici yoktur; 1.1.0'ı
-bir kez elle kurun.
+Gizlilik: güncelleme denetimi yalnızca GitHub'la (`github.com` ve GitHub'ın
+`githubusercontent.com` üzerindeki sürüm indirme sunucuları), yalnızca HTTPS ile konuşur;
+yalnızca sürüm listesini okumak ve yeni sürümü indirmek için. Sizinle ilgili hiçbir şey
+gönderilmez: electron-updater'ın kuruluma özel dağıtım kimliği sabit bir değerle değiştirilir
+ve hiç oluşturulmaz.
+
+Güven: dosyalar henüz imzalı değildir; bu yüzden otomatik güncelleme, aynı sürümü Releases
+sayfasından kendiniz indirmeniz kadar güvenilirdir. Kaynak bu depoya sabittir, eski sürümler ve
+deneme sürümleri reddedilir; kurulum dosyasının SHA-512 özeti (sürümdeki `latest.yml`'den)
+indirmeden sonra ve kurulum başlamadan hemen önce yeniden denetlenir. Her sürümde ayrıca
+`SHA256SUMS.txt` bulunur. Elle güncellemeyi tercih ederseniz _Otomatik güncelle_ ayarını
+kapatın. Ayrıntılar: [SECURITY.md](SECURITY.md).
+
+1.0.0 sürümünde güncelleyici yoktur; 1.1.0'ı bir kez elle kurun.
 
 ## Nasıl çalışır
 
