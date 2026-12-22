@@ -19,6 +19,17 @@
  *
  * Settings survive a page reload (sessionStorage), like the real settings file
  * survives a restart, so first-run behaviour can be checked end to end.
+ *
+ * Query parameters put the preview into a fixed state (used for the README screenshots):
+ *   ?lang=en             language
+ *   ?state=connected     start connected (with traffic)
+ *   ?systemWide=on       system-wide mode on, rules applied
+ *   ?dist=installed      installed | portable | dev (the default)
+ *   ?update=ready        initial update state (any UpdateState, or "off" for the development text)
+ *   ?view=settings       home | diagnostics | settings | about
+ *   ?scroll=system-wide  scroll a [data-focus-target] / [data-tour] element to the top, or a pixel offset
+ *   ?tour=1&tourStep=2   open the first-run tour at that step (without ?tour the tour stays closed)
+ *   ?diag=run            start the connection test
  */
 import { appDomainList } from "@shared/app-domains";
 import {
@@ -39,6 +50,8 @@ import {
   type UpdateState,
   type UpdateStatus,
 } from "@shared/ipc";
+import { en } from "@/content/messages/en";
+import { tr } from "@/content/messages/tr";
 
 type ConcreteProfile = Exclude<ProfileId, "auto">;
 type MethodName = keyof CinderhashApi;
@@ -79,10 +92,102 @@ function storeSettings(settings: Settings): void {
   }
 }
 
+const UPDATE_STATES: readonly UpdateState[] = [
+  "idle",
+  "checking",
+  "available",
+  "downloading",
+  "ready",
+  "up-to-date",
+  "error",
+];
 const MOCK_NEW_VERSION = "1.2.0";
 
+function isUpdateState(value: string | null): value is UpdateState {
+  return value !== null && (UPDATE_STATES as readonly string[]).includes(value);
+}
+
+function isDistribution(value: string | null): value is AppInfo["distribution"] {
+  return value === "installed" || value === "portable" || value === "dev";
+}
+
+/** Fixed start state from the query string (see the header comment). Empty when there is none. */
+function readPreviewParams(): URLSearchParams {
+  try {
+    return new URLSearchParams(window.location.search);
+  } catch {
+    return new URLSearchParams();
+  }
+}
+
+function applyPreviewSettings(settings: Settings, params: URLSearchParams): Settings {
+  if (params.size === 0) return settings;
+  const lang = params.get("lang");
+  const systemWideOn = params.get("systemWide") === "on";
+  return {
+    ...settings,
+    language: lang === "en" || lang === "tr" ? lang : settings.language,
+    // A fixed preview never shows the first-run tour by accident; ?tour=1 asks for it.
+    onboardingDone: params.get("tour") !== "1",
+    systemWide: { ...settings.systemWide, enabled: systemWideOn || settings.systemWide.enabled },
+  };
+}
+
+function waitFor(selector: string, timeoutMs = 4000): Promise<Element | null> {
+  const deadline = performance.now() + timeoutMs;
+  return new Promise((resolve) => {
+    const seek = () => {
+      const element = document.querySelector(selector);
+      if (element || performance.now() > deadline) resolve(element);
+      else setTimeout(seek, 50);
+    };
+    seek();
+  });
+}
+
+/** Drives the real UI into the state the query string asks for (screen, scroll position, tour step). */
+async function runPreviewScript(params: URLSearchParams): Promise<void> {
+  if (params.size === 0) return;
+  const t = params.get("lang") === "en" ? en : tr;
+  if (!(await waitFor("nav button"))) return;
+  const screens = ["home", "diagnostics", "settings", "about"];
+  const index = screens.indexOf(params.get("view") ?? "home");
+  if (index > 0) {
+    // The app's own Ctrl+1..4 shortcut: no production code knows about the preview.
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: String(index + 1), ctrlKey: true }));
+    await delay(400);
+  }
+  if (params.get("diag") === "run") {
+    const run = await waitFor('[data-tour="diagnostics-run"] button, button[data-tour="diagnostics-run"]');
+    if (run instanceof HTMLElement) run.click();
+  }
+  const scroll = params.get("scroll");
+  if (scroll) {
+    await delay(200);
+    const offset = Number(scroll);
+    if (Number.isFinite(offset)) {
+      document.querySelector("main > div")?.scrollTo({ top: offset });
+    } else {
+      const target = await waitFor(`[data-focus-target="${CSS.escape(scroll)}"], [data-tour="${CSS.escape(scroll)}"]`);
+      target?.scrollIntoView({ block: "start" });
+    }
+  }
+  const step = Number(params.get("tourStep") ?? "1");
+  if (params.get("tour") === "1" && step > 1) {
+    await waitFor("dialog[open] button");
+    for (let i = 1; i < step; i++) {
+      const next = [...document.querySelectorAll<HTMLButtonElement>("dialog[open] button")].find(
+        (button) => button.textContent.trim() === t.tour.next,
+      );
+      next?.click();
+      await delay(500);
+    }
+  }
+}
+
 export function installDevMock(): void {
-  let settings: Settings = loadStoredSettings();
+  const params = readPreviewParams();
+  let settings: Settings = applyPreviewSettings(loadStoredSettings(), params);
   let status: EngineStatus = {
     state: "idle",
     activeProfile: null,
@@ -98,9 +203,16 @@ export function installDevMock(): void {
       forwarderRunning: false,
     },
   };
-  const appInfo: AppInfo = { version: "1.1.0-dev", distribution: "dev", discordInstalled: true };
+  const distParam = params.get("dist");
+  const appInfo: AppInfo = {
+    // A fixed preview shows the release version, like the packaged app.
+    version: isDistribution(distParam) ? "1.1.0" : "1.1.0-dev",
+    distribution: isDistribution(distParam) ? distParam : "dev",
+    discordInstalled: true,
+  };
+  const updateParam = params.get("update");
   let update: UpdateStatus = {
-    mode: "auto",
+    mode: updateParam === "off" ? "off" : appInfo.distribution === "portable" ? "notify" : "auto",
     state: "idle",
     currentVersion: appInfo.version,
     availableVersion: null,
@@ -514,6 +626,31 @@ export function installDevMock(): void {
   };
 
   log("info", "STALE_STATE_RECOVERED");
+
+  // ----- fixed preview state from the query string -----
+  if (isUpdateState(updateParam)) setUpdateState(updateParam);
+  if (settings.systemWide.enabled) {
+    setSystemWide(true, appDomainList(settings.systemWide));
+  }
+  if (params.get("state") === "connected") {
+    const connectedAt = Date.now() - (23 * 60 + 41) * 1000;
+    log("info", "ENGINE_STARTING");
+    log("info", "PROFILE_PROBING", "light");
+    log("success", "PROFILE_SELECTED", "light");
+    log("info", "PROXY_LISTENING", String(MOCK_PORT));
+    log("success", "SYSTEM_PROXY_SET");
+    emitStatus({
+      state: "connected",
+      activeProfile: "light",
+      port: MOCK_PORT,
+      connectedAt,
+      stats: { totalConnections: 412, activeConnections: 9, bytesUp: 18.4e6, bytesDown: 486.2e6 },
+      systemWide: { ...status.systemWide, forwarderRunning: status.systemWide.enabled },
+    });
+    startTraffic();
+  }
+
   Object.assign(window, { cinderhash: mock, __cinderhashMock: controls });
   console.info("[cinderhash] DEV mock API installed. Helpers: window.__cinderhashMock");
+  void runPreviewScript(params);
 }
