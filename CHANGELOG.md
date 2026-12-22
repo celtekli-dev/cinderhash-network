@@ -4,7 +4,7 @@ All notable changes to Cinderhash Network are documented here. The format follow
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses
 [Semantic Versioning](https://semver.org/).
 
-## [1.1.0] - Unreleased
+## [1.1.0] - 2026-12-22
 
 ### Added
 
