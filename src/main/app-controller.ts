@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { app, Menu, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
-import { APP_PRESETS, appDomainList, isCoveredBy } from "@shared/app-domains";
+import { APP_PRESETS, appDomainList, isCoveredBy, splitRequiredDomains } from "@shared/app-domains";
 import {
   IPC,
   type ActionResult,
@@ -92,6 +92,7 @@ export class AppController implements IpcBackend {
     this.#discordUpdater =
       process.platform === "win32" ? createDiscordUpdateEndpoint(app.getPath("appData"), userData) : null;
     this.#engine = new Engine({ log: this.#log, systemProxy: this.#systemProxy });
+    this.#engine.setSplitDomains(splitRequiredDomains(this.#settings.get().systemWide.customDomains));
   }
 
   get isQuitting(): boolean {
@@ -176,6 +177,7 @@ export class AppController implements IpcBackend {
     // The local server follows the edited list at once (a removed domain gets its real address
     // right away); Windows only sends an added one after applySystemWideDomains().
     if (JSON.stringify(appDomainList(before.systemWide)) !== JSON.stringify(appDomainList(next.systemWide))) {
+      this.#engine.setSplitDomains(splitRequiredDomains(next.systemWide.customDomains));
       this.#engine.setSystemWideDomains(appDomainList(next.systemWide));
       // Turning the Discord preset off gives Discord its own update setting back at once.
       void this.#syncDiscordUpdater();

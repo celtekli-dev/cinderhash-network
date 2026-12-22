@@ -1,7 +1,7 @@
 import net from "node:net";
 import type { TrafficStats } from "@shared/ipc";
 import { MAX_FIRST_FLIGHT, planFirstFlight } from "./first-flight";
-import { FALLBACK_SILENCE_MS, sendAdaptiveFlight, StrategyCache } from "./flight-fallback";
+import { FALLBACK_SILENCE_MS, fallbackLogger, sendAdaptiveFlight, StrategyCache } from "./flight-fallback";
 import { findHeadEnd, MAX_HEAD_BYTES, parseAuthority, parseRequestHead } from "./http-head";
 import { writePlan } from "./segment-writer";
 import { parseClientHello } from "./tls-client-hello";
@@ -185,6 +185,9 @@ export class SniForwarder {
         profile: this.#getProfile(),
         cache: this.#strategies,
         cacheKey: `${host}:${String(port)}`,
+        // Only app domains reach the forwarder (isAllowed), and they are known to need the split.
+        splitRequired: true,
+        onFallback: fallbackLogger(this.#log),
         tunnels: this.#tunnels,
         pending: this.#pending,
         isOpen: () => this.#servers.tls !== undefined,

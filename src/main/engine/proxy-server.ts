@@ -2,7 +2,7 @@ import { EventEmitter } from "node:events";
 import net from "node:net";
 import type { TrafficStats } from "@shared/ipc";
 import { classifyFirstFlight, planFirstFlight, planHttpFlight } from "./first-flight";
-import { FALLBACK_SILENCE_MS, sendAdaptiveFlight, StrategyCache } from "./flight-fallback";
+import { FALLBACK_SILENCE_MS, fallbackLogger, sendAdaptiveFlight, StrategyCache } from "./flight-fallback";
 import {
   buildOriginRequest,
   findHeadEnd,
@@ -15,7 +15,7 @@ import {
 import { buildPacScript, LOOPBACK_HOST, PAC_PATH } from "./pac";
 import { writeAsync, writePlan } from "./segment-writer";
 import { TunnelSet } from "./tunnel-set";
-import type { BypassProfile, Resolver } from "./types";
+import { noopLog, type BypassProfile, type LogFn, type Resolver } from "./types";
 import { connectUpstream, UpstreamError } from "./upstream";
 
 export const DEFAULT_PROXY_PORT = 18964;
@@ -40,6 +40,9 @@ export interface ProxyServerOptions {
   strategies?: StrategyCache | null;
   /** Silence after a ClientHello before a gentler strategy joins the race. */
   fallbackSilenceMs?: number;
+  /** Hosts known to need their SNI split (app domains): the fallback never sends them an untouched hello. */
+  needsSplit?: (hostname: string) => boolean;
+  log?: LogFn;
 }
 
 export class PortUnavailableError extends Error {
@@ -53,10 +56,14 @@ type ProxyEvents = { error: [Error] };
  * After the first client flight has been forwarded, sockets are simply piped.
  */
 export class ProxyServer extends EventEmitter<ProxyEvents> {
-  readonly #options: Required<Omit<ProxyServerOptions, "resolver" | "getProfile" | "strategies">>;
+  readonly #options: Required<
+    Omit<ProxyServerOptions, "resolver" | "getProfile" | "strategies" | "needsSplit" | "log">
+  >;
   readonly #resolver: Resolver;
   readonly #getProfile: () => BypassProfile;
   readonly #strategies: StrategyCache | null;
+  readonly #needsSplit: (hostname: string) => boolean;
+  readonly #onFallback: ReturnType<typeof fallbackLogger>;
   #server: net.Server | null = null;
   #port: number | null = null;
   readonly #clients = new Set<net.Socket>();
@@ -69,6 +76,8 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
     this.#resolver = options.resolver;
     this.#getProfile = options.getProfile;
     this.#strategies = options.strategies === undefined ? new StrategyCache() : options.strategies;
+    this.#needsSplit = options.needsSplit ?? (() => false);
+    this.#onFallback = fallbackLogger(options.log ?? noopLog);
     this.#options = {
       preferredPort: options.preferredPort ?? DEFAULT_PROXY_PORT,
       allowLoopbackTargets: options.allowLoopbackTargets ?? false,
@@ -239,6 +248,8 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
    * fragmented according to the active profile, then pipes the rest. A TLS
    * hello goes through sendAdaptiveFlight (gentler retries when the server
    * resets it); a server that speaks first (SSH, SMTP...) is relayed as is.
+   * Until then the idle timeout applies: a client that never sends its first
+   * flight does not hold the sockets.
    */
   #forwardFirstFlight(
     client: net.Socket,
@@ -254,16 +265,18 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
       this.#pendingUpstreams.add(upstream);
 
       const stopWatchingUpstream = (): void => {
+        clearTimeout(waitTimer);
+        clearTimeout(idleTimer);
         upstream.off("data", onUpstreamData);
-        upstream.off("close", onUpstreamGone);
-        upstream.off("error", onUpstreamGone);
+        upstream.off("end", abandon);
+        upstream.off("close", abandon);
+        upstream.off("error", abandon);
         upstream.pause();
         this.#pendingUpstreams.delete(upstream);
       };
       const flush = (clientEnded: boolean): void => {
         if (flushed) return;
         flushed = true;
-        clearTimeout(waitTimer);
         client.off("data", onData);
         client.off("end", onEnd);
         client.off("close", onClientClose);
@@ -286,6 +299,8 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
             profile,
             cache: this.#strategies,
             cacheKey: `${target.host.toLowerCase()}:${String(target.port)}`,
+            splitRequired: this.#needsSplit(target.host),
+            onFallback: this.#onFallback,
             tunnels: this.#tunnels,
             pending: this.#pendingUpstreams,
             isOpen: () => this.#server !== null,
@@ -324,7 +339,6 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
       const onClientClose = (): void => {
         if (flushed) return;
         flushed = true;
-        clearTimeout(waitTimer);
         stopWatchingUpstream();
         upstream.destroy();
         resolve();
@@ -336,19 +350,24 @@ export class ProxyServer extends EventEmitter<ProxyEvents> {
         upstream.unshift(chunk);
         flush(false);
       }
-      const onUpstreamGone = (): void => {
+      // The server closed before anything was sent, or the client never sent its first flight.
+      const abandon = (): void => {
         if (flushed) return;
         flushed = true;
-        clearTimeout(waitTimer);
+        client.off("data", onData);
+        client.off("end", onEnd);
+        client.off("close", onClientClose);
         stopWatchingUpstream();
         upstream.destroy();
         client.destroy();
         resolve();
       };
+      const idleTimer = setTimeout(abandon, this.#options.idleTimeoutMs);
 
       upstream.on("data", onUpstreamData);
-      upstream.once("close", onUpstreamGone);
-      upstream.on("error", onUpstreamGone);
+      upstream.once("end", abandon);
+      upstream.once("close", abandon);
+      upstream.on("error", abandon);
       if (evaluate()) return;
       client.on("data", onData);
       client.once("end", onEnd);

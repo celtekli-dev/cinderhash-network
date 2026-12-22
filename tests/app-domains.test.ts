@@ -8,6 +8,7 @@ import {
   MAX_CUSTOM_DOMAINS,
   normalizeAppDomain,
   sameDomainSet,
+  splitRequiredDomains,
 } from "@shared/app-domains";
 import { DomainMatcher } from "../src/main/engine/domain-matcher";
 
@@ -60,6 +61,14 @@ describe("appDomainList", () => {
     expect(list).toEqual([...APP_PRESETS.discord, "example.org"]);
     expect(appDomainList({ presets: { discord: false, roblox: false }, customDomains: [] })).toEqual([]);
     expect(MAX_CUSTOM_DOMAINS).toBe(100);
+  });
+});
+
+describe("splitRequiredDomains", () => {
+  it("always lists every preset, plus valid custom domains", () => {
+    const list = splitRequiredDomains(["example.org", "discord.com", "Bad Name"]);
+    expect(list).toEqual([...APP_PRESETS.discord, ...APP_PRESETS.roblox, "example.org"]);
+    expect(splitRequiredDomains([])).toEqual([...APP_PRESETS.discord, ...APP_PRESETS.roblox]);
   });
 });
 

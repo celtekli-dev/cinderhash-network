@@ -107,6 +107,19 @@ export function appDomainList(selection: AppDomainSelection): string[] {
   return [...names];
 }
 
+/**
+ * Hosts known to need their SNI split, so the engine never falls back to an
+ * untouched hello for them: every preset (whether or not it is routed
+ * system-wide; being blocked is a property of the site) plus the user's own
+ * valid domains.
+ */
+export function splitRequiredDomains(customDomains: readonly string[]): string[] {
+  const names = new Set<string>();
+  for (const id of APP_PRESET_IDS) for (const domain of APP_PRESETS[id]) names.add(domain);
+  for (const domain of customDomains) if (isValidAppDomain(domain)) names.add(domain);
+  return [...names];
+}
+
 /** True when the (normalized) hostname is one of the domains or a subdomain of one, on label boundaries. */
 export function isCoveredBy(hostname: string, domains: Iterable<string>): boolean {
   for (const domain of domains) {

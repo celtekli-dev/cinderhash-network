@@ -430,6 +430,10 @@ export const en: Messages = {
     DISCORD_UPDATER_ROUTED: (detail: string) =>
       `Discord's update check now goes through the app (${detail} install(s))`,
     DISCORD_UPDATER_RESTORED: () => "Discord's update setting is back to its own value",
+    FIRST_FLIGHT_FALLBACK: (detail: string) =>
+      detail === "passthrough"
+        ? "A site refused every bypass method; its connections go out unmodified for a few minutes"
+        : `A site refused the active profile; its connections use ${detail} for a while`,
   },
 
   units: {

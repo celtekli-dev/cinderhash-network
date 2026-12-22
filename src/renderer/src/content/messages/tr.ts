@@ -432,6 +432,10 @@ export const tr = {
     DISCORD_UPDATER_ROUTED: (detail: string) =>
       `Discord'un güncelleme denetimi uygulamaya yönlendirildi (${detail} kurulum)`,
     DISCORD_UPDATER_RESTORED: () => "Discord'un güncelleme ayarı eski haline döndü",
+    FIRST_FLIGHT_FALLBACK: (detail: string) =>
+      detail === "passthrough"
+        ? "Bir site hiçbir atlatma yöntemini kabul etmedi; bağlantıları birkaç dakika değiştirilmeden gidiyor"
+        : `Bir site etkin profili kabul etmedi; bağlantıları bir süre ${detail} profiliyle gidiyor`,
   } satisfies Record<LogCode, (detail: string) => string>,
 
   units: {

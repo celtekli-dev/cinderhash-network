@@ -1,5 +1,6 @@
 import { EventEmitter } from "node:events";
 import type { Socket } from "node:net";
+import { splitRequiredDomains } from "@shared/app-domains";
 import type {
   ActionResult,
   ConnectionState,
@@ -140,6 +141,8 @@ export class Engine extends EventEmitter<EngineEvents> {
   #relay: UpdateRelay | null = null;
   /** Per-host first-flight strategies of this connection (proxy and forwarder); memory only, cleared on disconnect. */
   readonly #strategies = new StrategyCache();
+  /** Hosts whose hello is never sent untouched by the fallback (see setSplitDomains). */
+  #splitMatcher = new DomainMatcher(splitRequiredDomains([]));
 
   constructor(options: EngineOptions) {
     super();
@@ -274,6 +277,11 @@ export class Engine extends EventEmitter<EngineEvents> {
     });
   }
 
+  /** Hosts known to need their SNI split (app domains; see splitRequiredDomains). Applies at once. */
+  setSplitDomains(domains: readonly string[]): void {
+    this.#splitMatcher = new DomainMatcher(domains);
+  }
+
   /** Applies an app-domain list change at once. */
   setSystemWideDomains(domains: readonly string[]): void {
     if (!this.#systemWide) return;
@@ -366,6 +374,8 @@ export class Engine extends EventEmitter<EngineEvents> {
       preferredPort: this.#preferredPort,
       allowLoopbackTargets: this.#allowLoopbackTargets,
       strategies: this.#strategies,
+      needsSplit: (hostname) => this.#splitMatcher.matches(hostname),
+      log: this.#log,
     });
     server.on("error", () => {
       if (this.#server === server) void this.#fail("UNKNOWN");

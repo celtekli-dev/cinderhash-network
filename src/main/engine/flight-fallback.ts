@@ -2,7 +2,7 @@ import type net from "node:net";
 import { passthrough, planFirstFlight, type FlightPlan } from "./first-flight";
 import { writePlan } from "./segment-writer";
 import type { TunnelSet } from "./tunnel-set";
-import type { BypassProfile } from "./types";
+import type { BypassProfile, LogFn } from "./types";
 
 /**
  * Adaptive first flight for TLS tunnels. Some servers (and the middleboxes in
@@ -13,7 +13,12 @@ import type { BypassProfile } from "./types";
  * single byte, it opens a new connection and replays the same flight with the
  * next, gentler strategy. Nothing reaches the client until one attempt has
  * answered, so the client never notices. What worked is remembered per host,
- * in memory only.
+ * in memory only, once the server has answered with it.
+ *
+ * The last rung, the untouched hello, is what the browser would send without
+ * the app; it is what makes a strict server work when even a TCP split is
+ * refused. Hosts known to need the split (the app domains: Discord, Roblox,
+ * the user's own) never get it: for them the gentlest rung is "light".
  */
 
 /** How a first flight goes on the wire: a bypass profile, or untouched. */
@@ -28,14 +33,24 @@ const LADDERS: Readonly<Record<BypassProfile, readonly FlightStrategy[]>> = {
 /** Silence after the first flight before the next strategy joins the race. */
 export const FALLBACK_SILENCE_MS = 3000;
 export const STRATEGY_CACHE_TTL_MS = 30 * 60_000;
+/** An untouched hello is remembered for less time: the split is tried again sooner. */
+export const PASSTHROUGH_CACHE_TTL_MS = 5 * 60_000;
 export const STRATEGY_CACHE_MAX_ENTRIES = 512;
 
 const TLS_HANDSHAKE_RECORD = 0x16;
 
-/** The profile first, then the gentler ones, ending with the untouched hello; a remembered strategy goes first. */
-export function strategyLadder(profile: BypassProfile, remembered: FlightStrategy | null = null): FlightStrategy[] {
-  const base = LADDERS[profile];
-  if (remembered === null || remembered === base[0]) return [...base];
+/**
+ * The profile first, then the gentler ones, ending with the untouched hello
+ * (left out with splitRequired); a remembered strategy goes first.
+ */
+export function strategyLadder(
+  profile: BypassProfile,
+  remembered: FlightStrategy | null = null,
+  splitRequired = false,
+): FlightStrategy[] {
+  const base = LADDERS[profile].filter((strategy) => !splitRequired || strategy !== "passthrough");
+  // An untouched hello learned before the host was listed does not count.
+  if (remembered === null || remembered === base[0] || (splitRequired && remembered === "passthrough")) return base;
   return [remembered, ...base.filter((strategy) => strategy !== remembered)];
 }
 
@@ -43,8 +58,15 @@ export function planForStrategy(data: Buffer, strategy: FlightStrategy): FlightP
   return strategy === "passthrough" ? passthrough(data) : planFirstFlight(data, strategy);
 }
 
+/** The log line of a learned fallback: which strategy, never which host. */
+export function fallbackLogger(log: LogFn): (strategy: FlightStrategy) => void {
+  return (strategy) => log("info", "FIRST_FLIGHT_FALLBACK", strategy);
+}
+
 export interface StrategyCacheOptions {
   ttlMs?: number;
+  /** Age limit of a remembered untouched hello. */
+  passthroughTtlMs?: number;
   maxEntries?: number;
   now?: () => number;
 }
@@ -52,16 +74,20 @@ export interface StrategyCacheOptions {
 /**
  * Which strategy a host needed instead of the profile's own, keyed by
  * "host:port". In memory only (the app stores no browsing data), bounded in
- * size and age; the engine clears it when it disconnects.
+ * size and age; the engine clears it when it disconnects. The age counts from
+ * when the strategy was learned (a success does not extend it), so the
+ * profile is tried again after a while.
  */
 export class StrategyCache {
   readonly #entries = new Map<string, { strategy: FlightStrategy; expiresAt: number }>();
   readonly #ttlMs: number;
+  readonly #passthroughTtlMs: number;
   readonly #maxEntries: number;
   readonly #now: () => number;
 
   constructor(options: StrategyCacheOptions = {}) {
     this.#ttlMs = options.ttlMs ?? STRATEGY_CACHE_TTL_MS;
+    this.#passthroughTtlMs = options.passthroughTtlMs ?? PASSTHROUGH_CACHE_TTL_MS;
     this.#maxEntries = Math.max(1, options.maxEntries ?? STRATEGY_CACHE_MAX_ENTRIES);
     this.#now = options.now ?? Date.now;
   }
@@ -80,13 +106,22 @@ export class StrategyCache {
     return entry.strategy;
   }
 
-  remember(key: string, strategy: FlightStrategy): void {
+  /** True when this is news: the host had no (live) entry or a different strategy. */
+  remember(key: string, strategy: FlightStrategy): boolean {
+    const current = this.#entries.get(key);
+    const now = this.#now();
     this.#entries.delete(key);
-    this.#entries.set(key, { strategy, expiresAt: this.#now() + this.#ttlMs });
+    if (current && current.strategy === strategy && current.expiresAt > now) {
+      this.#entries.set(key, current);
+      return false;
+    }
+    const ttl = strategy === "passthrough" ? this.#passthroughTtlMs : this.#ttlMs;
+    this.#entries.set(key, { strategy, expiresAt: now + ttl });
     for (const oldest of this.#entries.keys()) {
       if (this.#entries.size <= this.#maxEntries) break;
       this.#entries.delete(oldest);
     }
+    return true;
   }
 
   /** Drops the entry if it still says `strategy` (a newer success is kept). */
@@ -114,6 +149,10 @@ export interface AdaptiveFlightOptions {
   cache: StrategyCache;
   /** "host:port" of the destination. */
   cacheKey: string;
+  /** The host is known to need its SNI split (an app domain): its hello never goes out untouched. */
+  splitRequired?: boolean;
+  /** The host newly needed a gentler strategy than the profile (for a log line; carries no host). */
+  onFallback?: (strategy: FlightStrategy) => void;
   /** The winner is attached here (idle timeouts, traffic counters). */
   tunnels: TunnelSet;
   /** Attempts not yet handed to `tunnels`; the owner destroys these when it closes. */
@@ -148,9 +187,10 @@ interface Attempt {
 export function sendAdaptiveFlight(options: AdaptiveFlightOptions): Promise<AdaptiveFlightResult | null> {
   const { client, cache, cacheKey, pending } = options;
   const silenceMs = options.silenceMs ?? FALLBACK_SILENCE_MS;
+  const splitRequired = options.splitRequired ?? false;
   const primary = strategyLadder(options.profile)[0];
   const remembered = cache.get(cacheKey);
-  const ladder = strategyLadder(options.profile, remembered);
+  const ladder = strategyLadder(options.profile, remembered, splitRequired);
 
   return new Promise((resolve) => {
     const live: Attempt[] = [];
@@ -158,9 +198,10 @@ export function sendAdaptiveFlight(options: AdaptiveFlightOptions): Promise<Adap
     let connecting = 0;
     let settled = false;
 
+    /** worked: the server answered this strategy with a handshake record. */
     const learn = (strategy: FlightStrategy, worked: boolean): void => {
       if (worked) {
-        if (strategy !== primary) cache.remember(cacheKey, strategy);
+        if (strategy !== primary && cache.remember(cacheKey, strategy)) options.onFallback?.(strategy);
       } else if (strategy === remembered) {
         cache.forget(cacheKey, strategy);
       }
@@ -179,15 +220,20 @@ export function sendAdaptiveFlight(options: AdaptiveFlightOptions): Promise<Adap
     const giveUp = (): void => {
       if (settled) return;
       settled = true;
+      client.off("close", giveUp);
       for (const attempt of [...live]) drop(attempt);
       client.destroy();
       resolve(null);
     };
+    // The client was destroyed mid-race (reset, owner closing): no attempt has anyone to answer.
+    // A FIN alone is not seen while the client is paused; the race is bounded either way.
+    client.once("close", giveUp);
 
     /** verified: the attempt already answered with a handshake record (its first chunk is back in the socket). */
     const commit = (attempt: Attempt, verified: boolean): void => {
       if (settled) return;
       settled = true;
+      client.off("close", giveUp);
       for (const other of [...live]) if (other !== attempt) drop(other);
       clearTimeout(attempt.timer);
       attempt.detach();
@@ -201,6 +247,7 @@ export function sendAdaptiveFlight(options: AdaptiveFlightOptions): Promise<Adap
         resolve(null);
         return;
       }
+      // Remembered only once the server answered: an unverified winner waits for its first bytes.
       if (verified) learn(strategy, true);
       else socket.once("data", (chunk: Buffer) => learn(strategy, chunk[0] === TLS_HANDSHAKE_RECORD));
       options.tunnels.attach(client, socket);
@@ -249,7 +296,8 @@ export function sendAdaptiveFlight(options: AdaptiveFlightOptions): Promise<Adap
     };
 
     const start = async (index: number): Promise<void> => {
-      const strategy = ladder[index] ?? "passthrough";
+      const strategy = ladder[index];
+      if (strategy === undefined) return;
       let socket: net.Socket;
       if (index === 0) socket = options.upstream;
       else {

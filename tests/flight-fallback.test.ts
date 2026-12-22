@@ -5,7 +5,8 @@ import { DomainMatcher } from "../src/main/engine/domain-matcher";
 import { planForStrategy, StrategyCache, strategyLadder } from "../src/main/engine/flight-fallback";
 import { ProxyServer } from "../src/main/engine/proxy-server";
 import { SniForwarder } from "../src/main/engine/sni-forwarder";
-import type { BypassProfile } from "../src/main/engine/types";
+import type { BypassProfile, LogFn } from "../src/main/engine/types";
+import type { LogCode, LogLevel } from "@shared/ipc";
 import { captureClientHello, closeServer, listen, staticResolver } from "./helpers/net-helpers";
 import { createPickyServer, helloShape, type HelloShape, type PickyOutcome } from "./helpers/picky-server";
 import { createSelfSignedCertificate } from "./helpers/self-signed";
@@ -23,6 +24,14 @@ describe("strategyLadder", () => {
     expect(strategyLadder("balanced", "balanced")).toEqual(["balanced", "light", "passthrough"]);
     // Learned under a stronger profile: still known to work for that host.
     expect(strategyLadder("light", "aggressive")).toEqual(["aggressive", "light", "passthrough"]);
+  });
+
+  it("never ends untouched for hosts that need the split", () => {
+    expect(strategyLadder("aggressive", null, true)).toEqual(["aggressive", "balanced", "light"]);
+    expect(strategyLadder("light", null, true)).toEqual(["light"]);
+    // A remembered untouched hello (learned before the host was listed) is ignored.
+    expect(strategyLadder("balanced", "passthrough", true)).toEqual(["balanced", "light"]);
+    expect(strategyLadder("balanced", "light", true)).toEqual(["light", "balanced"]);
   });
 });
 
@@ -49,6 +58,31 @@ describe("StrategyCache", () => {
     now += 1;
     expect(cache.get("a:443")).toBeNull();
     expect(cache.size).toBe(0);
+  });
+
+  it("remembers an untouched hello for less time than a split one", () => {
+    let now = 0;
+    const cache = new StrategyCache({ ttlMs: 100, passthroughTtlMs: 10, now: () => now });
+    cache.remember("strict:443", "passthrough");
+    cache.remember("picky:443", "light");
+    now = 10;
+    expect(cache.get("strict:443")).toBeNull();
+    expect(cache.get("picky:443")).toBe("light");
+  });
+
+  it("reports only news, and a success does not extend the age", () => {
+    let now = 0;
+    const cache = new StrategyCache({ ttlMs: 100, now: () => now });
+    expect(cache.remember("a", "light")).toBe(true);
+    now = 60;
+    expect(cache.remember("a", "light")).toBe(false);
+    expect(cache.remember("a", "passthrough")).toBe(true);
+    expect(cache.remember("b", "light")).toBe(true);
+    now = 100;
+    // Learned at 0: due again at 100 even though it kept working at 60.
+    expect(cache.get("b")).toBe("light");
+    now = 160;
+    expect(cache.get("b")).toBeNull();
   });
 
   it("keeps at most maxEntries, dropping the least recently used", () => {
@@ -98,6 +132,14 @@ function openTunnel(proxyPort: number, authority: string): Promise<net.Socket> {
   });
 }
 
+async function waitFor(condition: () => boolean, timeoutMs = 3000): Promise<void> {
+  const deadline = performance.now() + timeoutMs;
+  while (!condition()) {
+    if (performance.now() > deadline) throw new Error("Timed out waiting");
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
 type Handshake = { ok: true; reply: string; ms: number } | { ok: false };
 
 /** Full TLS handshake plus one echo round trip; ok false when the connection dies instead. */
@@ -143,6 +185,7 @@ describe("first-flight fallback through the proxy and the forwarder", () => {
   afterEach(async () => {
     for (const cleanup of cleanups.splice(0)) await cleanup();
     picky.sessions.length = 0;
+    logged.length = 0;
     rule = () => "answer";
   });
 
@@ -151,7 +194,15 @@ describe("first-flight fallback through the proxy and the forwarder", () => {
     await closeServer(tlsServer);
   });
 
-  async function startProxy(profile: BypassProfile, cache: StrategyCache, silenceMs = 3000): Promise<number> {
+  const logged: Array<{ level: LogLevel; code: LogCode; detail?: string }> = [];
+  const log: LogFn = (level, code, detail) => logged.push({ level, code, detail });
+
+  async function startProxy(
+    profile: BypassProfile,
+    cache: StrategyCache,
+    silenceMs = 3000,
+    needsSplit: (host: string) => boolean = () => false,
+  ): Promise<number> {
     const proxy = new ProxyServer({
       resolver: staticResolver(),
       getProfile: () => profile,
@@ -159,6 +210,8 @@ describe("first-flight fallback through the proxy and the forwarder", () => {
       allowLoopbackTargets: true,
       strategies: cache,
       fallbackSilenceMs: silenceMs,
+      needsSplit,
+      log,
     });
     cleanups.push(() => proxy.close());
     return proxy.listen();
@@ -181,14 +234,17 @@ describe("first-flight fallback through the proxy and the forwarder", () => {
       { shape: "single-record", outcome: "answer" },
     ]);
     expect(cache.get(`localhost:${String(picky.port)}`)).toBe("light");
+    // One log line, naming the strategy and never the host.
+    expect(logged).toEqual([{ level: "info", code: "FIRST_FLIGHT_FALLBACK", detail: "light" }]);
 
-    // The next connection starts with what worked: no reset any more.
+    // The next connection starts with what worked: no reset any more, nothing new to log.
     picky.sessions.length = 0;
     expect(await viaProxy(port)).toMatchObject({ ok: true, reply: "echo:ping" });
     expect(picky.sessions).toEqual([{ shape: "single-record", outcome: "answer" }]);
+    expect(logged).toHaveLength(1);
   });
 
-  it("aggressive walks down the whole ladder when only the untouched hello is accepted", async () => {
+  it("aggressive walks down the ladder until a strategy is accepted", async () => {
     let attempts = 0;
     // Answers only the third attempt onwards: aggressive and balanced fail, light is the first to pass.
     rule = () => (++attempts <= 2 ? "reset" : "answer");
@@ -261,6 +317,98 @@ describe("first-flight fallback through the proxy and the forwarder", () => {
     expect(await viaProxy(port)).toEqual({ ok: false });
     expect(picky.sessions).toHaveLength(4);
     expect(cache.size).toBe(0);
+    expect(logged).toEqual([]);
+  });
+
+  it("ends with the untouched hello for an ordinary strict server, remembered for a short while", async () => {
+    let attempts = 0;
+    // Refuses both the re-wrapped and the TCP-split hello; only the untouched one gets through.
+    rule = () => (++attempts <= 2 ? "reset" : "answer");
+    const cache = new StrategyCache();
+    const port = await startProxy("balanced", cache);
+    expect(await viaProxy(port)).toMatchObject({ ok: true, reply: "echo:ping" });
+    expect(picky.sessions).toHaveLength(3);
+    expect(cache.get(`localhost:${String(picky.port)}`)).toBe("passthrough");
+    expect(logged).toEqual([{ level: "info", code: "FIRST_FLIGHT_FALLBACK", detail: "passthrough" }]);
+  });
+
+  it("never sends an app domain's hello untouched", async () => {
+    let attempts = 0;
+    rule = () => (++attempts <= 2 ? "reset" : "answer");
+    const cache = new StrategyCache();
+    const port = await startProxy("balanced", cache, 3000, (host) => host === "localhost");
+    expect(await viaProxy(port)).toEqual({ ok: false });
+    // balanced, then light; no third, untouched attempt.
+    expect(picky.sessions).toHaveLength(2);
+    expect(cache.size).toBe(0);
+  });
+
+  it("does not remember a strategy the server never answered", async () => {
+    rule = () => "silent";
+    const cache = new StrategyCache();
+    const port = await startProxy("light", cache, 100);
+    const socket = await openTunnel(port, `localhost:${String(picky.port)}`);
+    const secure = tls.connect({ socket, servername: "localhost", ca: cert });
+    secure.on("error", () => undefined);
+    // light (silent) -> untouched joins (silent) -> the oldest is kept as a plain relay, unanswered.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    expect(picky.sessions).toHaveLength(2);
+    expect(cache.size).toBe(0);
+    expect(logged).toEqual([]);
+    secure.destroy();
+  });
+
+  it("drops the attempts at once when the client resets mid-race", async () => {
+    rule = () => "silent";
+    const port = await startProxy("balanced", new StrategyCache(), 5000);
+    const socket = await openTunnel(port, `localhost:${String(picky.port)}`);
+    const secure = tls.connect({ socket, servername: "localhost", ca: cert });
+    secure.on("error", () => undefined);
+    await waitFor(() => picky.sessions.length === 1);
+    socket.resetAndDestroy();
+    await waitFor(() => picky.openSockets() === 0, 1000);
+    expect(picky.sessions).toHaveLength(1);
+  });
+
+  it("closes a tunnel whose client never sends its first flight once the idle timeout runs out", async () => {
+    const upstreamClosed: Array<Promise<void>> = [];
+    const quiet = net.createServer((socket) => {
+      socket.on("error", () => undefined);
+      upstreamClosed.push(new Promise((resolve) => socket.once("close", () => resolve())));
+    });
+    const quietPort = await listen(quiet);
+    cleanups.push(() => closeServer(quiet));
+    const proxy = new ProxyServer({
+      resolver: staticResolver(),
+      getProfile: () => "balanced",
+      preferredPort: 0,
+      allowLoopbackTargets: true,
+      idleTimeoutMs: 200,
+    });
+    cleanups.push(() => proxy.close());
+    const socket = await openTunnel(await proxy.listen(), `127.0.0.1:${String(quietPort)}`);
+    const started = performance.now();
+    await new Promise((resolve) => socket.once("close", resolve));
+    expect(performance.now() - started).toBeLessThan(2000);
+    expect(upstreamClosed).toHaveLength(1);
+    await upstreamClosed[0];
+  });
+
+  it("closes the tunnel when the server hangs up before the client spoke", async () => {
+    const hangUp = net.createServer((socket) => {
+      socket.on("error", () => undefined);
+      socket.end();
+    });
+    const hangUpPort = await listen(hangUp);
+    cleanups.push(() => closeServer(hangUp));
+    const port = await startProxy("balanced", new StrategyCache());
+    const socket = net.connect(port, "127.0.0.1");
+    socket.on("error", () => undefined);
+    socket.write(`CONNECT 127.0.0.1:${String(hangUpPort)} HTTP/1.1\r\n\r\n`);
+    socket.resume();
+    const started = performance.now();
+    await new Promise((resolve) => socket.once("close", resolve));
+    expect(performance.now() - started).toBeLessThan(2000);
   });
 
   it("adds no extra connection when the first strategy works", async () => {
@@ -297,6 +445,13 @@ describe("first-flight fallback through the proxy and the forwarder", () => {
     expect(picky.sessions.map((s) => s.outcome)).toEqual(["reset", "answer"]);
     expect(cache.get(`discord.com:${String(picky.port)}`)).toBe("light");
     expect(forwarder.stats()).toMatchObject({ totalConnections: 1 });
+
+    // App domains never get an untouched hello: when light is refused too, nothing else is tried.
+    picky.sessions.length = 0;
+    cache.clear();
+    rule = () => "reset";
+    expect(await handshake({ host: "127.0.0.1", port, servername: "discord.com", ca: cert })).toEqual({ ok: false });
+    expect(picky.sessions).toHaveLength(2);
   });
 
   it("still relays protocols where the server speaks first", async () => {

@@ -61,6 +61,7 @@ export function describeLog(t: Messages, entry: LogEntry): string {
   switch (entry.code) {
     case "PROFILE_PROBING":
     case "PROFILE_SELECTED":
+    case "FIRST_FLIGHT_FALLBACK":
       return render(profileName(t, detail));
     case "ENGINE_ERROR":
       return render(errorTitle(t, detail || "UNKNOWN"));

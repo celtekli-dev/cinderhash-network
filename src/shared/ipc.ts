@@ -282,6 +282,7 @@ export const LOG_CODES = [
   "UPDATE_RELAY_LISTENING", // detail: address
   "DISCORD_UPDATER_ROUTED", // detail: number of Discord installs pointed at the relay
   "DISCORD_UPDATER_RESTORED", // Discord's own update setting is back
+  "FIRST_FLIGHT_FALLBACK", // detail: strategy a site needed instead of the profile (never the site)
 ] as const;
 export type LogCode = (typeof LOG_CODES)[number];
 

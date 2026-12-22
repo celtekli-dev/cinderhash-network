@@ -36,7 +36,7 @@ export function helloShape(data: Buffer): HelloShape | null {
 export async function createPickyServer(
   tlsServer: tls.Server,
   decide: (shape: HelloShape) => PickyOutcome,
-): Promise<{ port: number; sessions: PickySession[]; close(): Promise<void> }> {
+): Promise<{ port: number; sessions: PickySession[]; openSockets(): number; close(): Promise<void> }> {
   const sessions: PickySession[] = [];
   const sockets = new Set<net.Socket>();
   const server = net.createServer((socket) => {
@@ -69,6 +69,7 @@ export async function createPickyServer(
   return {
     port,
     sessions,
+    openSockets: () => sockets.size,
     async close() {
       for (const socket of sockets) socket.destroy();
       await closeServer(server);
