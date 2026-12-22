@@ -8,6 +8,7 @@ import { useTour } from "@/features/tour/tour-provider";
 import { UpdatePanel } from "@/features/update/update-panel";
 import { api } from "@/lib/api";
 import { ActivityLog } from "./activity-log";
+import { ContactRow } from "./contact-row";
 
 const CINDERHASH_URL = "https://github.com/celtekli-dev/cinderhash-network";
 
@@ -62,6 +63,8 @@ export function AboutScreen() {
       </section>
 
       <UpdatePanel />
+
+      <ContactRow />
 
       <ActivityLog />
 

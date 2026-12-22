@@ -34,6 +34,7 @@ export interface IpcBackend {
   getUpdateStatus(): UpdateStatus;
   checkForUpdates(): Promise<ActionResult>;
   installUpdate(): Promise<ActionResult>;
+  copyContact(): Promise<ActionResult>;
   minimizeWindow(): void;
   closeWindow(): void;
 }
@@ -89,6 +90,10 @@ export function registerIpc(backend: IpcBackend): void {
   handle(IPC.installUpdate, (payload) => {
     if (!noPayload.safeParse(payload).success) throw new Error("INVALID_PAYLOAD");
     return backend.installUpdate();
+  });
+  handle(IPC.copyContact, (payload) => {
+    if (!noPayload.safeParse(payload).success) throw new Error("INVALID_PAYLOAD");
+    return backend.copyContact();
   });
 
   on(IPC.minimizeWindow, () => backend.minimizeWindow());

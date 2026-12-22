@@ -27,7 +27,7 @@ export const en: Messages = {
       home: "Connect, disconnect and see what's happening.",
       diagnostics: "Check which sites open.",
       settings: "Choose how the app behaves.",
-      about: "Privacy promise, version, updates and activity log.",
+      about: "Privacy promise, version, updates, contact and activity log.",
     },
     shortcut: (keys: string) => `Shortcut: ${keys}`,
   },
@@ -336,6 +336,14 @@ export const en: Messages = {
           "The update couldn't be downloaded or verified, so nothing was installed. The next check tries again.",
         INSTALL_FAILED: "The update couldn't be installed. Open the app again and retry.",
       },
+    },
+    contact: {
+      heading: "Contact & support",
+      body: "For questions, ideas or bug reports, message me on Discord:",
+      copy: "Copy",
+      copyHint: "Copies the Discord username (cinderhash) to the clipboard. Paste it into Add Friend in Discord.",
+      copied: "Copied.",
+      copyFailed: "Couldn't copy; select the name and copy it yourself.",
     },
   },
 

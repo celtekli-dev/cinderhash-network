@@ -1,9 +1,10 @@
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { app, Menu, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
+import { app, clipboard, Menu, Tray, type BrowserWindow, type NativeImage, type WebContents } from "electron";
 import { APP_PRESETS, appDomainList, isCoveredBy, splitRequiredDomains } from "@shared/app-domains";
 import {
+  CONTACT_DISCORD,
   IPC,
   type ActionResult,
   type AppInfo,
@@ -368,6 +369,15 @@ export class AppController implements IpcBackend {
 
   installUpdate(): Promise<ActionResult> {
     return this.#updates.install();
+  }
+
+  async copyContact(): Promise<ActionResult> {
+    try {
+      await clipboard.writeText(CONTACT_DISCORD);
+      return { ok: true };
+    } catch {
+      return { ok: false, errorCode: "UNKNOWN" };
+    }
   }
 
   minimizeWindow(): void {

@@ -40,6 +40,7 @@ const api: CinderhashApi = {
   getUpdateStatus: () => ipcRenderer.invoke(IPC.getUpdateStatus) as Promise<UpdateStatus>,
   checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates) as Promise<ActionResult>,
   installUpdate: () => ipcRenderer.invoke(IPC.installUpdate) as Promise<ActionResult>,
+  copyContact: () => ipcRenderer.invoke(IPC.copyContact) as Promise<ActionResult>,
   minimizeWindow: () => ipcRenderer.send(IPC.minimizeWindow),
   closeWindow: () => ipcRenderer.send(IPC.closeWindow),
   openExternal: (url) => ipcRenderer.send(IPC.openExternal, url),

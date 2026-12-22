@@ -225,6 +225,9 @@ export interface UpdateStatus {
 /** Where a new version can be downloaded by hand (opened through the github.com-only allowlist). */
 export const RELEASES_URL = "https://github.com/celtekli-dev/cinderhash-network/releases/latest";
 
+/** The author's Discord username for questions and support (shown as "@cinderhash"). */
+export const CONTACT_DISCORD = "cinderhash";
+
 /** API exposed on `window.cinderhash` by the preload script. */
 export interface CinderhashApi {
   getStatus(): Promise<EngineStatus>;
@@ -294,6 +297,9 @@ export interface CinderhashApi {
    */
   installUpdate(): Promise<ActionResult>;
 
+  /** Copies CONTACT_DISCORD to the clipboard. A fixed value: the renderer cannot pass text. */
+  copyContact(): Promise<ActionResult>;
+
   minimizeWindow(): void;
   closeWindow(): void;
   /** Only https URLs on an allowlist are opened. */
@@ -323,6 +329,7 @@ export const IPC = {
   getUpdateStatus: "update:get-status",
   checkForUpdates: "update:check",
   installUpdate: "update:install",
+  copyContact: "app:copy-contact",
   minimizeWindow: "window:minimize",
   closeWindow: "window:close",
   openExternal: "app:open-external",

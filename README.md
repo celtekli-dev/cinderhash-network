@@ -160,6 +160,13 @@ the two exe files. A release (tag `v<version>`) needs the Setup exe, its `.block
 `latest.yml` for automatic updates, plus the Portable exe and `SHA256SUMS.txt`. Builds
 never upload anything unless electron-builder is run with `--publish`.
 
+## Contact & support
+
+Questions, ideas or bug reports: message **@cinderhash** on Discord (also shown in
+the app under About, with a copy button), or open an
+[issue](https://github.com/celtekli-dev/cinderhash-network/issues).
+Security problems: see [SECURITY.md](SECURITY.md).
+
 ## Legal
 
 This tool only changes how your own computer connects to the internet. You are
@@ -287,3 +294,10 @@ bir kez elle kurun.
 ## Kurulum (geliştirici)
 
 Yukarıdaki "Development" bölümündeki komutlar geçerlidir.
+
+## İletişim ve destek
+
+Soru, öneri ya da hata bildirimi için Discord'da **@cinderhash** kullanıcısına yazın
+(uygulamada Hakkında ekranında da kopyalama düğmesiyle yer alır) ya da bir
+[issue](https://github.com/celtekli-dev/cinderhash-network/issues) açın. Güvenlik
+sorunları için [SECURITY.md](SECURITY.md)'ye bakın.

@@ -31,7 +31,7 @@ export const tr = {
       home: "Bağlan, bağlantıyı kes ve ne olup bittiğini gör.",
       diagnostics: "Hangi sitelerin açıldığını dene.",
       settings: "Uygulamanın nasıl çalışacağını seç.",
-      about: "Gizlilik sözü, sürüm, güncellemeler ve etkinlik kaydı.",
+      about: "Gizlilik sözü, sürüm, güncellemeler, iletişim ve etkinlik kaydı.",
     },
     shortcut: (keys: string) => `Kısayol: ${keys}`,
   },
@@ -337,6 +337,15 @@ export const tr = {
           "Güncelleme indirilemedi ya da doğrulanamadı, bu yüzden kurulmadı. Sonraki denetimde yeniden denenir.",
         INSTALL_FAILED: "Güncelleme kurulamadı. Uygulamayı yeniden açıp tekrar dene.",
       } satisfies Record<UpdateErrorCode, string>,
+    },
+    contact: {
+      heading: "İletişim ve destek",
+      body: "Soru, öneri ya da hata bildirimi için Discord'dan yaz:",
+      copy: "Kopyala",
+      copyHint:
+        "Discord kullanıcı adını (cinderhash) panoya kopyalar. Discord'da Arkadaş Ekle alanına yapıştırabilirsin.",
+      copied: "Kopyalandı.",
+      copyFailed: "Kopyalanamadı; adı elle seçip kopyala.",
     },
   },
 

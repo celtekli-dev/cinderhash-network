@@ -22,6 +22,7 @@
  */
 import { appDomainList } from "@shared/app-domains";
 import {
+  CONTACT_DISCORD,
   DEFAULT_SETTINGS,
   type ActionResult,
   type AppInfo,
@@ -417,6 +418,16 @@ export function installDevMock(): void {
       await delay(900);
       console.info("[mock] installUpdate(): the real app would restore the network, quit and run the installer.");
       return { ok: true };
+    },
+
+    async copyContact(): Promise<ActionResult> {
+      maybeReject("copyContact");
+      try {
+        await navigator.clipboard.writeText(CONTACT_DISCORD);
+        return { ok: true };
+      } catch {
+        return { ok: false, errorCode: "UNKNOWN" };
+      }
     },
 
     minimizeWindow() {
