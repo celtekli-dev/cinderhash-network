@@ -20,7 +20,11 @@ function bootstrap(): void {
 
   hardenWebContents();
 
-  app.on("second-instance", () => controller?.showWindow());
+  // A second start with --hidden is Windows starting the app at logon again (the login item can
+  // race a running instance): it must not pop the window up. Any other second start shows it.
+  app.on("second-instance", (_event, argv) => {
+    if (!argv.includes("--hidden")) controller?.showWindow();
+  });
 
   // Network settings are always restored before the process goes away.
   app.on("before-quit", (event) => {

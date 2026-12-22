@@ -107,6 +107,8 @@ export interface Settings {
   autoConnect: boolean;
   /** Start with Windows (minimized to tray). */
   launchAtStartup: boolean;
+  /** With launchAtStartup: open the window at that start instead of staying hidden in the tray. */
+  openWindowAtStartup: boolean;
   /** Closing the window hides to tray instead of quitting. */
   minimizeToTray: boolean;
   soundEnabled: boolean;
@@ -123,6 +125,7 @@ export const DEFAULT_SETTINGS: Settings = {
   dnsProvider: "cloudflare",
   autoConnect: false,
   launchAtStartup: false,
+  openWindowAtStartup: false,
   minimizeToTray: true,
   soundEnabled: true,
   soundVolume: 0.6,

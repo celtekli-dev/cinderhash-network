@@ -97,6 +97,13 @@ export function SettingsScreen() {
           tourId="launch-at-startup"
         />
         <ToggleRow
+          label={t.settings.openWindowAtStartup}
+          hint={t.settings.openWindowAtStartupHint}
+          checked={settings.openWindowAtStartup}
+          onChange={(v) => set("openWindowAtStartup", v)}
+          disabled={!settings.launchAtStartup}
+        />
+        <ToggleRow
           label={t.settings.minimizeToTray}
           hint={t.settings.minimizeToTrayHint}
           checked={settings.minimizeToTray}

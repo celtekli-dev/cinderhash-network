@@ -26,7 +26,8 @@ import { WindowsProxyBackend } from "./engine/windows-proxy-backend";
 import { registerIpc, type IpcBackend } from "./ipc-handlers";
 import { createMainWindow } from "./main-window";
 import { SettingsStore } from "./settings-store";
-import { trayLabels } from "./tray-labels";
+import { StartupNotice, type StartupNoticeKind } from "./startup-notice";
+import { startupNoticeText, trayLabels } from "./tray-labels";
 
 type Distribution = AppInfo["distribution"];
 
@@ -73,6 +74,8 @@ export class AppController implements IpcBackend {
   #window: BrowserWindow | null = null;
   #tray: Tray | null = null;
   #trayKey = "";
+  /** The one tray notice of a start with Windows (null until start). */
+  #startupNotice: StartupNotice | null = null;
   #quitting = false;
   #shutdown: Promise<void> | null = null;
   #lastSettingsLog = 0;
@@ -105,12 +108,18 @@ export class AppController implements IpcBackend {
     this.#engine.on("status", (status) => {
       this.#send(IPC.statusEvent, status);
       this.#refreshTray();
+      this.#showStartupNotice(this.#startupNotice?.onState(status.state) ?? null);
       void this.#syncDiscordUpdater();
     });
     this.logBook.subscribe((entry) => this.#send(IPC.logEvent, entry));
 
-    this.#createWindow(startHidden);
+    const initial = this.#settings.get();
+    // --hidden is the start with Windows; the user can ask for the window at that start too.
+    const quietStart = startHidden && !initial.openWindowAtStartup;
+    this.#createWindow(quietStart);
     this.#createTray();
+    this.#startupNotice = new StartupNotice({ quietStart, autoConnect: initial.autoConnect });
+    this.#showStartupNotice(this.#startupNotice.initial());
 
     try {
       if (await this.#systemProxy?.recoverStale()) this.#log("warn", "STALE_STATE_RECOVERED");
@@ -326,6 +335,7 @@ export class AppController implements IpcBackend {
   // ----- lifecycle -----
 
   showWindow(): void {
+    this.#startupNotice?.cancel();
     if (!this.#window || this.#window.isDestroyed()) this.#createWindow(false);
     const window = this.#window;
     if (!window) return;
@@ -521,6 +531,7 @@ export class AppController implements IpcBackend {
     const tray = new Tray(trayImage(this.#icon ?? loadAppIcon()));
     tray.on("click", () => this.showWindow());
     tray.on("double-click", () => this.showWindow());
+    tray.on("balloon-click", () => this.showWindow());
     this.#tray = tray;
     this.#refreshTray();
   }
@@ -550,6 +561,23 @@ export class AppController implements IpcBackend {
         { label: labels.quit, click: () => this.quit() },
       ]),
     );
+  }
+
+  /** A start with Windows shows no window: one tray notice says the app is there (and connected). */
+  #showStartupNotice(kind: StartupNoticeKind | null): void {
+    const tray = this.#tray;
+    if (!kind || process.platform !== "win32" || !tray || tray.isDestroyed()) return;
+    const { title, content } = startupNoticeText(this.#settings.get().language, kind);
+    const icon = this.#icon;
+    tray.displayBalloon({
+      title,
+      content,
+      ...(kind === "connect-failed" || !icon
+        ? { iconType: "warning" as const }
+        : { iconType: "custom" as const, icon }),
+      noSound: true,
+      respectQuietTime: true,
+    });
   }
 
   #applyLoginItem(enabled: boolean): void {

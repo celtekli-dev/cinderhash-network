@@ -173,7 +173,11 @@ export const en: Messages = {
     autoConnect: "Connect on launch",
     autoConnectHint: "Connects as soon as the app starts.",
     launchAtStartup: "Start with Windows",
-    launchAtStartupHint: "Starts quietly in the tray when your computer turns on.",
+    launchAtStartupHint:
+      "Starts in the tray when you sign in to Windows (Windows may hold it back a minute or two) and tells you once it's connected.",
+    openWindowAtStartup: "Open the window at startup",
+    openWindowAtStartupHint:
+      "When the app starts with Windows, its window opens instead of waiting in the tray. Needs Start with Windows.",
     minimizeToTray: "Hide to tray on close",
     minimizeToTrayHint: "Closing the window keeps the app running next to the clock.",
     sound: "Sounds",

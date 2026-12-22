@@ -174,7 +174,11 @@ export const tr = {
     autoConnect: "Açılınca otomatik bağlan",
     autoConnectHint: "Uygulama başlar başlamaz bağlanır.",
     launchAtStartup: "Windows ile başlat",
-    launchAtStartupHint: "Bilgisayar açılınca tepside sessizce başlar.",
+    launchAtStartupHint:
+      "Windows'a giriş yapınca tepside başlar (Windows bunu bir iki dakika geciktirebilir) ve bağlanınca haber verir.",
+    openWindowAtStartup: "Açılışta pencereyi göster",
+    openWindowAtStartupHint:
+      "Uygulama Windows ile başladığında tepside beklemek yerine penceresi açılır. Windows ile başlat açık olmalı.",
     minimizeToTray: "Kapatınca tepsiye gizle",
     minimizeToTrayHint: "Pencereyi kapattığında uygulama saatin yanında çalışmaya devam eder.",
     sound: "Sesler",

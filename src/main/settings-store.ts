@@ -49,6 +49,7 @@ export const settingsSchema = z.object({
   dnsProvider: dnsProviderSchema,
   autoConnect: z.boolean(),
   launchAtStartup: z.boolean(),
+  openWindowAtStartup: z.boolean(),
   minimizeToTray: z.boolean(),
   soundEnabled: z.boolean(),
   soundVolume: z.number().min(0).max(1),
@@ -66,6 +67,8 @@ const lenientSettingsSchema = z.object({
   dnsProvider: dnsProviderSchema.catch(DEFAULT_SETTINGS.dnsProvider),
   autoConnect: z.boolean().catch(DEFAULT_SETTINGS.autoConnect),
   launchAtStartup: z.boolean().catch(DEFAULT_SETTINGS.launchAtStartup),
+  // Settings files from before this option have no such key: undefined falls back to the default.
+  openWindowAtStartup: z.boolean().catch(DEFAULT_SETTINGS.openWindowAtStartup),
   minimizeToTray: z.boolean().catch(DEFAULT_SETTINGS.minimizeToTray),
   soundEnabled: z.boolean().catch(DEFAULT_SETTINGS.soundEnabled),
   soundVolume: z.number().min(0).max(1).catch(DEFAULT_SETTINGS.soundVolume),

@@ -43,3 +43,20 @@ describe("settings: system-wide mode", () => {
     expect(settingsPatchSchema.safeParse({ systemWide: { ...base, presets: { discord: true } } }).success).toBe(false);
   });
 });
+
+describe("settings: window at startup", () => {
+  it("defaults to staying in the tray, also for settings files from before the option", () => {
+    const { openWindowAtStartup: _omit, ...old } = DEFAULT_SETTINGS;
+    expect(DEFAULT_SETTINGS.openWindowAtStartup).toBe(false);
+    expect(parseStoredSettings({ ...old, launchAtStartup: true })).toMatchObject({
+      launchAtStartup: true,
+      openWindowAtStartup: false,
+    });
+    expect(parseStoredSettings({ ...DEFAULT_SETTINGS, openWindowAtStartup: "yes" }).openWindowAtStartup).toBe(false);
+  });
+
+  it("accepts only a boolean from the renderer", () => {
+    expect(settingsPatchSchema.safeParse({ openWindowAtStartup: true }).success).toBe(true);
+    expect(settingsPatchSchema.safeParse({ openWindowAtStartup: "true" }).success).toBe(false);
+  });
+});

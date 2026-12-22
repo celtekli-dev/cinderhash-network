@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from "react";
 import { Switch } from "@/components/ui/switch";
+import { cx } from "@/lib/cx";
 
 export function SettingsGroup({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
@@ -20,23 +21,31 @@ interface ToggleRowProps {
   onChange: (checked: boolean) => void;
   /** Spotlight name for the first-run tour. */
   tourId?: string;
+  /** Shown but not changeable (it depends on another setting). */
+  disabled?: boolean;
 }
 
-export function ToggleRow({ label, hint, checked, onChange, tourId }: ToggleRowProps) {
+export function ToggleRow({ label, hint, checked, onChange, tourId, disabled = false }: ToggleRowProps) {
   const labelId = useId();
   const hintId = useId();
   return (
     <div data-tour={tourId} className="flex items-center gap-4 px-4 py-3">
       <div className="min-w-0 flex-1">
         {/* Clicking the text toggles too, like a native label. */}
-        <p id={labelId} className="cursor-pointer text-[14px] font-medium" onClick={() => onChange(!checked)}>
+        <p
+          id={labelId}
+          className={cx("text-[14px] font-medium", disabled ? "text-muted" : "cursor-pointer")}
+          onClick={() => {
+            if (!disabled) onChange(!checked);
+          }}
+        >
           {label}
         </p>
         <p id={hintId} className="text-[12.5px] leading-snug text-muted">
           {hint}
         </p>
       </div>
-      <Switch checked={checked} onChange={onChange} labelledBy={labelId} describedBy={hintId} />
+      <Switch checked={checked} onChange={onChange} labelledBy={labelId} describedBy={hintId} disabled={disabled} />
     </div>
   );
 }
