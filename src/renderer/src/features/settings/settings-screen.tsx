@@ -109,6 +109,12 @@ export function SettingsScreen() {
           checked={settings.minimizeToTray}
           onChange={(v) => set("minimizeToTray", v)}
         />
+        <ToggleRow
+          label={t.settings.autoUpdate}
+          hint={t.settings.autoUpdateHint}
+          checked={settings.autoUpdate}
+          onChange={(v) => set("autoUpdate", v)}
+        />
         <div className="flex items-center gap-4 px-4 py-3">
           <div className="flex w-28 shrink-0 items-center gap-0.5">
             <p id={languageId} className="text-[14px] font-medium">

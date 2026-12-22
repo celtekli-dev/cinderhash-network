@@ -46,4 +46,13 @@ portable:
   artifactName: Cinderhash-Network-Portable-${version}.${ext}
   requestExecutionLevel: user
 
-publish: null
+# Automatic updates: electron-builder writes this into resources/app-update.yml (read by
+# electron-updater in the installed and the portable build) and generates latest.yml + the
+# installer's .blockmap next to the artifacts. Upload Setup exe, latest.yml and the blockmap
+# to the GitHub release. Builds only upload with an explicit --publish (and a GH_TOKEN).
+# No publisherName: the builds are unsigned, so electron-updater checks the sha512 in
+# latest.yml but no Authenticode signature (see SECURITY.md).
+publish:
+  - provider: github
+    owner: celtekli-dev
+    repo: cinderhash-network

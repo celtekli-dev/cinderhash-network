@@ -71,7 +71,11 @@ export function describeLog(t: Messages, entry: LogEntry): string {
     case "UPDATE_RELAY_LISTENING":
     case "NAME_RULES_SET":
     case "DISCORD_UPDATER_ROUTED":
+    case "APP_UPDATE_AVAILABLE":
+    case "APP_UPDATE_READY":
       return render(detail || "?");
+    case "APP_UPDATE_FAILED":
+      return render(detail);
     case "STALE_STATE_RECOVERED":
       return render(detail);
     default:

@@ -94,10 +94,41 @@ You can expect a first response within 7 days.
       same address and port (tested with and without `SO_REUSEADDR`).
     - Update integrity rests on TLS 1.3 with certificate validation to Discord's
       servers; the relay adds no signature check of its own.
+- **Automatic updates** (electron-updater 6.8, on by default, Settings → "Update
+  automatically"; development builds never check):
+  - The only server contacted is GitHub: `github.com` for the release feed
+    (`releases.atom`, `releases/latest`) and `latest.yml`, and GitHub's download server
+    (`*.githubusercontent.com`, reached by GitHub's redirects) for the installer and its
+    `.blockmap`. Plain HTTPS `GET` requests through an in-memory Electron session
+    (`electron-updater` partition, no cookies kept).
+  - Nothing about the user is sent. electron-updater sends a random per-install ID (kept in
+    `.updaterId` in the app data folder) as `x-user-staging-id` for staged rollouts; the app
+    replaces it with an all-zero constant through `requestHeaders`, never creates the file
+    and does not use staged rollouts. electron-updater's own console logging is off; the
+    activity log gets codes and version numbers only.
+  - Integrity: the downloaded installer's SHA-512 must match `latest.yml` (electron-updater
+    refuses update info without a checksum and deletes a file that does not match;
+    differential downloads are verified the same way). The builds are not code-signed, so
+    `app-update.yml` carries no `publisherName` and electron-updater skips its Authenticode
+    check (it only runs when a publisher name is configured). Integrity therefore rests on
+    HTTPS to GitHub plus that checksum, which comes from the same release: whoever can
+    publish a release on this repository can ship an update. Once releases are signed,
+    electron-builder writes the certificate's publisher name into `app-update.yml` and
+    updates must then carry a valid signature from that publisher.
+  - Install: "Restart and install" first runs the normal shutdown (disconnect, restore the
+    Windows proxy setting and Discord's settings; system-wide rules stay on, as on every
+    quit), then starts the installer silently, which starts the new version. Without the
+    click, a downloaded update installs when the app quits (only while automatic updates
+    are on; never after "Uninstall app"). The installer terminates a still-running app after
+    about a second, which is why the shutdown runs before it starts.
+  - The portable build cannot replace itself: it only checks the version and links to the
+    release page (opened through the `github.com`-only allowlist).
 - The renderer is sandboxed with context isolation; every IPC payload is validated.
 - No telemetry, no accounts, no analytics. Only `settings.json` (plus, while a
   system setting is changed, the state files `network-state.json`,
-  `system-wide-rules.json` and `discord-updater.json`) is stored locally; activity logs live in memory and
-  never contain hostnames or URLs.
+  `system-wide-rules.json` and `discord-updater.json`) is stored in the app data folder;
+  activity logs live in memory and never contain hostnames or URLs. The installer keeps a
+  copy of itself and downloaded updates in `%LOCALAPPDATA%\cinderhash-network-updater`;
+  the uninstaller removes that folder.
 - Release binaries are currently unsigned. Verify downloads against the checksums
   published with each release.

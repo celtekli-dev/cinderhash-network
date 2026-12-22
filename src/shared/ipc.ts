@@ -116,6 +116,12 @@ export interface Settings {
   restartStuckDiscord: boolean;
   /** Closing the window hides to tray instead of quitting. */
   minimizeToTray: boolean;
+  /**
+   * Look for a new version shortly after start and every few hours (GitHub only). The
+   * installed build downloads it in the background; the portable build only says so.
+   * Off: only "Check now" looks.
+   */
+  autoUpdate: boolean;
   soundEnabled: boolean;
   /** 0..1 */
   soundVolume: number;
@@ -133,6 +139,7 @@ export const DEFAULT_SETTINGS: Settings = {
   openWindowAtStartup: false,
   restartStuckDiscord: true,
   minimizeToTray: true,
+  autoUpdate: true,
   soundEnabled: true,
   soundVolume: 0.6,
   language: "tr",
@@ -179,6 +186,44 @@ export interface ActionResult {
   ok: boolean;
   errorCode?: string;
 }
+
+/** How this build gets new versions of the app. */
+export type UpdateMode =
+  /** Installed build: a new version is downloaded in the background and installed on restart or quit. */
+  | "auto"
+  /** Portable build (it cannot replace itself): only tells that a new version is out. */
+  | "notify"
+  /** Development build: no update checks at all. */
+  | "off";
+
+export type UpdateState =
+  | "idle"
+  | "checking"
+  /** A newer version exists (auto: the download starts right away; notify: download it from the release page). */
+  | "available"
+  | "downloading"
+  /** Downloaded and verified; installs on restart (installUpdate) or on quit. */
+  | "ready"
+  | "up-to-date"
+  | "error";
+
+export type UpdateErrorCode = "CHECK_FAILED" | "DOWNLOAD_FAILED" | "INSTALL_FAILED";
+
+export interface UpdateStatus {
+  mode: UpdateMode;
+  state: UpdateState;
+  currentVersion: string;
+  /** The newer version (available / downloading / ready), otherwise null. */
+  availableVersion: string | null;
+  /** 0..100 while downloading, otherwise null. */
+  progress: number | null;
+  /** Epoch ms of the last check that finished, null before the first one. */
+  lastCheckedAt: number | null;
+  errorCode: UpdateErrorCode | null;
+}
+
+/** Where a new version can be downloaded by hand (opened through the github.com-only allowlist). */
+export const RELEASES_URL = "https://github.com/celtekli-dev/cinderhash-network/releases/latest";
 
 /** API exposed on `window.cinderhash` by the preload script. */
 export interface CinderhashApi {
@@ -233,6 +278,22 @@ export interface CinderhashApi {
   getAppInfo(): Promise<AppInfo>;
   getLogs(): Promise<LogEntry[]>;
 
+  getUpdateStatus(): Promise<UpdateStatus>;
+
+  /**
+   * Looks for a new version now, also when automatic updates are off (the installed build
+   * then downloads it in the background). errorCode "UPDATES_OFF" in a development build,
+   * "BUSY" while a check or download is running.
+   */
+  checkForUpdates(): Promise<ActionResult>;
+
+  /**
+   * With a downloaded update ("ready"): restores the network and Discord's settings exactly
+   * as on quit, then closes the app and runs the installer, which starts the new version.
+   * errorCode "NOT_READY" without a downloaded update.
+   */
+  installUpdate(): Promise<ActionResult>;
+
   minimizeWindow(): void;
   closeWindow(): void;
   /** Only https URLs on an allowlist are opened. */
@@ -241,6 +302,7 @@ export interface CinderhashApi {
   /** Subscriptions return an unsubscribe function. */
   onStatus(listener: (status: EngineStatus) => void): () => void;
   onLog(listener: (entry: LogEntry) => void): () => void;
+  onUpdateStatus(listener: (status: UpdateStatus) => void): () => void;
 }
 
 export const IPC = {
@@ -258,11 +320,15 @@ export const IPC = {
   uninstall: "app:uninstall",
   getAppInfo: "app:info",
   getLogs: "app:logs",
+  getUpdateStatus: "update:get-status",
+  checkForUpdates: "update:check",
+  installUpdate: "update:install",
   minimizeWindow: "window:minimize",
   closeWindow: "window:close",
   openExternal: "app:open-external",
   statusEvent: "event:status",
   logEvent: "event:log",
+  updateEvent: "event:update",
 } as const;
 
 /** Log codes emitted by the engine. The UI localizes these; unknown codes are shown raw. */
@@ -293,6 +359,9 @@ export const LOG_CODES = [
   "DISCORD_UPDATER_RESTORED", // Discord's own update setting is back
   "FIRST_FLIGHT_FALLBACK", // detail: strategy a site needed instead of the profile (never the site)
   "DISCORD_RESTARTED_FOR_UPDATE", // detail: Discord variant; it hung on its update screen
+  "APP_UPDATE_AVAILABLE", // detail: the new version
+  "APP_UPDATE_READY", // detail: the downloaded version
+  "APP_UPDATE_FAILED", // detail: UpdateErrorCode
 ] as const;
 export type LogCode = (typeof LOG_CODES)[number];
 

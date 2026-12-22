@@ -1,4 +1,5 @@
 import { ipcMain, shell, type IpcMainEvent, type IpcMainInvokeEvent, type WebContents } from "electron";
+import { z } from "zod";
 import {
   IPC,
   type ActionResult,
@@ -7,6 +8,7 @@ import {
   type EngineStatus,
   type LogEntry,
   type Settings,
+  type UpdateStatus,
 } from "@shared/ipc";
 import { isAllowedExternalUrl } from "./external-url";
 import { isAppUrl } from "./main-window";
@@ -29,9 +31,15 @@ export interface IpcBackend {
   uninstall(): Promise<ActionResult>;
   getAppInfo(): AppInfo;
   getLogs(): LogEntry[];
+  getUpdateStatus(): UpdateStatus;
+  checkForUpdates(): Promise<ActionResult>;
+  installUpdate(): Promise<ActionResult>;
   minimizeWindow(): void;
   closeWindow(): void;
 }
+
+/** Calls that take no argument accept none: anything sent along is refused. */
+const noPayload = z.undefined();
 
 /** Accept messages only from the top-level frame of our own window showing our own document. */
 function isTrustedSender(backend: IpcBackend, event: IpcMainInvokeEvent | IpcMainEvent): boolean {
@@ -73,6 +81,15 @@ export function registerIpc(backend: IpcBackend): void {
   handle(IPC.uninstall, () => backend.uninstall());
   handle(IPC.getAppInfo, () => backend.getAppInfo());
   handle(IPC.getLogs, () => backend.getLogs());
+  handle(IPC.getUpdateStatus, () => backend.getUpdateStatus());
+  handle(IPC.checkForUpdates, (payload) => {
+    if (!noPayload.safeParse(payload).success) throw new Error("INVALID_PAYLOAD");
+    return backend.checkForUpdates();
+  });
+  handle(IPC.installUpdate, (payload) => {
+    if (!noPayload.safeParse(payload).success) throw new Error("INVALID_PAYLOAD");
+    return backend.installUpdate();
+  });
 
   on(IPC.minimizeWindow, () => backend.minimizeWindow());
   on(IPC.closeWindow, () => backend.closeWindow());

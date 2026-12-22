@@ -11,6 +11,11 @@
  *   __cinderhashMock.failNextSystemWide("ELEVATION_DECLINED") // next enable/apply/disable fails with that code
  *   __cinderhashMock.dropRules()                    // as if Windows lost the rules (list shows as not applied)
  *   __cinderhashMock.resetSettings()                // back to defaults (first-run tour shows again after reload)
+ *   __cinderhashMock.setUpdate("ready")             // any UpdateState; "available" etc. use version 1.2.0
+ *   __cinderhashMock.failNextUpdate()               // the next check fails
+ *
+ * "Check now" plays the whole update flow (checking → available → downloading → ready).
+ * For updates the mock behaves like an installed build (portable: setDistribution("portable")).
  *
  * Settings survive a page reload (sessionStorage), like the real settings file
  * survives a restart, so first-run behaviour can be checked end to end.
@@ -30,6 +35,8 @@ import {
   type Settings,
   type SystemWideErrorCode,
   type TrafficStats,
+  type UpdateState,
+  type UpdateStatus,
 } from "@shared/ipc";
 
 type ConcreteProfile = Exclude<ProfileId, "auto">;
@@ -71,6 +78,8 @@ function storeSettings(settings: Settings): void {
   }
 }
 
+const MOCK_NEW_VERSION = "1.2.0";
+
 export function installDevMock(): void {
   let settings: Settings = loadStoredSettings();
   let status: EngineStatus = {
@@ -88,7 +97,18 @@ export function installDevMock(): void {
       forwarderRunning: false,
     },
   };
-  const appInfo: AppInfo = { version: "1.0.0-dev", distribution: "dev", discordInstalled: true };
+  const appInfo: AppInfo = { version: "1.1.0-dev", distribution: "dev", discordInstalled: true };
+  let update: UpdateStatus = {
+    mode: "auto",
+    state: "idle",
+    currentVersion: appInfo.version,
+    availableVersion: null,
+    progress: null,
+    lastCheckedAt: null,
+    errorCode: null,
+  };
+  const updateListeners = new Set<(s: UpdateStatus) => void>();
+  let failNextUpdate = false;
   const logs: LogEntry[] = [];
   const statusListeners = new Set<(s: EngineStatus) => void>();
   const logListeners = new Set<(e: LogEntry) => void>();
@@ -98,6 +118,23 @@ export function installDevMock(): void {
   let attemptToken = 0;
   let trafficTimer: ReturnType<typeof setInterval> | undefined;
   let tick = 0;
+
+  const emitUpdate = (patch: Partial<UpdateStatus>) => {
+    update = { ...update, ...patch };
+    for (const listener of updateListeners) listener({ ...update });
+  };
+
+  /** Puts the update state where it would be after a real check (version 1.2.0 for every "found" state). */
+  const setUpdateState = (state: UpdateState) => {
+    const found = state === "available" || state === "downloading" || state === "ready";
+    emitUpdate({
+      state,
+      availableVersion: found ? MOCK_NEW_VERSION : null,
+      progress: state === "downloading" ? 64 : null,
+      lastCheckedAt: state === "idle" || state === "checking" ? null : Date.now() - 4 * 60_000,
+      errorCode: state === "error" ? "CHECK_FAILED" : null,
+    });
+  };
 
   const emitStatus = (patch: Partial<EngineStatus>) => {
     status = { ...status, ...patch, stats: { ...(patch.stats ?? status.stats) } };
@@ -339,6 +376,49 @@ export function installDevMock(): void {
       return logs.map((entry) => ({ ...entry }));
     },
 
+    async getUpdateStatus() {
+      await delay(IPC_LATENCY_MS);
+      maybeReject("getUpdateStatus");
+      return { ...update };
+    },
+
+    async checkForUpdates(): Promise<ActionResult> {
+      maybeReject("checkForUpdates");
+      if (update.mode === "off") return { ok: false, errorCode: "UPDATES_OFF" };
+      if (update.state === "checking" || update.state === "downloading") return { ok: false, errorCode: "BUSY" };
+      if (update.state === "ready") return { ok: true };
+      emitUpdate({ state: "checking", errorCode: null, progress: null });
+      await delay(1200);
+      if (failNextUpdate) {
+        failNextUpdate = false;
+        log("warn", "APP_UPDATE_FAILED", "CHECK_FAILED");
+        emitUpdate({ state: "error", errorCode: "CHECK_FAILED", lastCheckedAt: Date.now() });
+        return { ok: false, errorCode: "CHECK_FAILED" };
+      }
+      log("info", "APP_UPDATE_AVAILABLE", MOCK_NEW_VERSION);
+      emitUpdate({ state: "available", availableVersion: MOCK_NEW_VERSION, lastCheckedAt: Date.now() });
+      if (update.mode === "notify") return { ok: true };
+      // Like the main process: the check answers now, the download runs on in the background.
+      void (async () => {
+        emitUpdate({ state: "downloading", progress: 0 });
+        for (let progress = 10; progress <= 100; progress += 10) {
+          await delay(250);
+          emitUpdate({ progress });
+        }
+        log("success", "APP_UPDATE_READY", MOCK_NEW_VERSION);
+        emitUpdate({ state: "ready", progress: null });
+      })();
+      return { ok: true };
+    },
+
+    async installUpdate(): Promise<ActionResult> {
+      maybeReject("installUpdate");
+      if (update.mode !== "auto" || update.state !== "ready") return { ok: false, errorCode: "NOT_READY" };
+      await delay(900);
+      console.info("[mock] installUpdate(): the real app would restore the network, quit and run the installer.");
+      return { ok: true };
+    },
+
     minimizeWindow() {
       console.info("[mock] minimizeWindow()");
     },
@@ -359,6 +439,11 @@ export function installDevMock(): void {
     onLog(listener) {
       logListeners.add(listener);
       return () => logListeners.delete(listener);
+    },
+
+    onUpdateStatus(listener) {
+      updateListeners.add(listener);
+      return () => updateListeners.delete(listener);
     },
   };
 
@@ -403,6 +488,13 @@ export function installDevMock(): void {
     },
     setDistribution(value: AppInfo["distribution"]) {
       appInfo.distribution = value;
+      emitUpdate({ mode: value === "portable" ? "notify" : "auto" });
+    },
+    setUpdate(state: UpdateState = "ready") {
+      setUpdateState(state);
+    },
+    failNextUpdate() {
+      failNextUpdate = true;
     },
     resetSettings() {
       settings = structuredClone(DEFAULT_SETTINGS);

@@ -12,8 +12,10 @@ import {
   type LogEntry,
   type Settings,
   type SystemWideErrorCode,
+  type UpdateStatus,
 } from "@shared/ipc";
 import { loadAppIcon, trayImage } from "./app-icon";
+import { AppUpdater, updateModeFor } from "./app-updater";
 import { isSafeDataDir, scheduleDataRemoval, uninstallerPath } from "./cleanup-helper";
 import { findDiscordInstalls, relaunchDiscord } from "./discord";
 import {
@@ -84,6 +86,8 @@ export class AppController implements IpcBackend {
   /** Variants restarted for a hung update screen in this session (at most once each). */
   readonly #discordRestarted = new Set<DiscordVariant>();
   readonly #distribution: Distribution = detectDistribution();
+  /** The app's own updates from GitHub Releases. */
+  readonly #updates: AppUpdater;
   #icon: NativeImage | null = null;
   #window: BrowserWindow | null = null;
   #tray: Tray | null = null;
@@ -110,6 +114,17 @@ export class AppController implements IpcBackend {
       process.platform === "win32" ? createDiscordUpdateEndpoint(app.getPath("appData"), userData) : null;
     this.#engine = new Engine({ log: this.#log, systemProxy: this.#systemProxy });
     this.#engine.setSplitDomains(splitRequiredDomains(this.#settings.get().systemWide.customDomains));
+    const updateMode = app.isPackaged ? updateModeFor(this.#distribution) : "off";
+    this.#updates = new AppUpdater({
+      mode: updateMode,
+      currentVersion: app.getVersion(),
+      // Loaded on the first check, not at startup.
+      loadUpdater: updateMode === "off" ? null : async () => (await import("./update-source")).createAutoUpdater(),
+      log: this.#log,
+      // The installer terminates a running app: restore everything first, exactly as on quit.
+      beforeInstall: () => this.shutdown(),
+      quit: () => this.quit(),
+    });
   }
 
   get isQuitting(): boolean {
@@ -126,6 +141,7 @@ export class AppController implements IpcBackend {
       void this.#syncDiscordUpdater();
     });
     this.logBook.subscribe((entry) => this.#send(IPC.logEvent, entry));
+    this.#updates.onChange((status) => this.#send(IPC.updateEvent, status));
 
     const initial = this.#settings.get();
     // --hidden is the start with Windows; the user can ask for the window at that start too.
@@ -148,6 +164,8 @@ export class AppController implements IpcBackend {
     // Never prompts: the DNS server simply starts again and the Windows rules are only read.
     void this.#resumeSystemWide();
     if (settings.autoConnect) void this.connect();
+    // Only schedules: the first check runs well after startup.
+    this.#updates.start(settings.autoUpdate);
   }
 
   // ----- IpcBackend -----
@@ -194,6 +212,7 @@ export class AppController implements IpcBackend {
     }
     if (before.launchAtStartup !== next.launchAtStartup) this.#applyLoginItem(next.launchAtStartup);
     if (before.language !== next.language) this.#refreshTray();
+    if (before.autoUpdate !== next.autoUpdate) this.#updates.setAutomatic(next.autoUpdate);
     if (before.profile !== next.profile || before.dnsProvider !== next.dnsProvider) {
       this.#engine.updateConfig(engineConfig(next)).catch(() => undefined);
     }
@@ -307,6 +326,8 @@ export class AppController implements IpcBackend {
       const rules = await this.#removeRules();
       if (!rules.ok) return rules;
       this.#applyLoginItem(false);
+      // A downloaded update would otherwise install itself again when the app quits.
+      this.#updates.cancelInstallOnQuit();
       const dataDir = app.getPath("userData");
       if (process.platform === "win32" && isSafeDataDir(dataDir)) {
         const uninstaller =
@@ -335,6 +356,18 @@ export class AppController implements IpcBackend {
 
   getLogs(): LogEntry[] {
     return this.logBook.list();
+  }
+
+  getUpdateStatus(): UpdateStatus {
+    return this.#updates.status();
+  }
+
+  checkForUpdates(): Promise<ActionResult> {
+    return this.#updates.checkNow();
+  }
+
+  installUpdate(): Promise<ActionResult> {
+    return this.#updates.install();
   }
 
   minimizeWindow(): void {

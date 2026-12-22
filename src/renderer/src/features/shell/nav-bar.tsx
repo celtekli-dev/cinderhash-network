@@ -3,6 +3,7 @@ import { motion } from "motion/react";
 import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { useEngine, type ViewState } from "@/features/engine/engine-provider";
+import { updateNeedsAttention, useUpdateStatus } from "@/features/update/update-provider";
 import { cx } from "@/lib/cx";
 import { sound } from "@/lib/sound";
 
@@ -31,6 +32,8 @@ interface NavBarProps {
 export function NavBar({ current, onNavigate }: NavBarProps) {
   const { t } = useI18n();
   const { view } = useEngine();
+  // About carries a dot while an update waits for the user (restart, or download page for portable).
+  const updateDot = updateNeedsAttention(useUpdateStatus()) ? "bg-ember" : undefined;
 
   return (
     <nav
@@ -41,7 +44,7 @@ export function NavBar({ current, onNavigate }: NavBarProps) {
         {SCREENS.map((screen, index) => {
           const Icon = ICONS[screen];
           const active = screen === current;
-          const dot = screen === "home" ? stateDot[view] : undefined;
+          const dot = screen === "home" ? stateDot[view] : screen === "about" ? updateDot : undefined;
           return (
             <li key={screen}>
               <Tooltip content={`${t.nav.hints[screen]} ${t.nav.shortcut(`Ctrl+${String(index + 1)}`)}`}>

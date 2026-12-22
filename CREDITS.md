@@ -35,5 +35,6 @@ in each package's `LICENSE` file.
 
 The interface is built with [React](https://react.dev) (MIT),
 [Motion](https://motion.dev) (MIT), [Tailwind CSS](https://tailwindcss.com) (MIT)
-and [Electron](https://www.electronjs.org) (MIT). The complete dependency list
+and [Electron](https://www.electronjs.org) (MIT). Automatic updates use
+[electron-updater](https://www.electron.build/auto-update) (MIT), which ships inside the app. The complete dependency list
 with versions is in `package.json` and `pnpm-lock.yaml`.

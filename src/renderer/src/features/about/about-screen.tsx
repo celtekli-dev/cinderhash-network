@@ -5,6 +5,7 @@ import { Tooltip } from "@/components/ui/tooltip";
 import { useI18n } from "@/content/i18n";
 import { useEngine } from "@/features/engine/engine-provider";
 import { useTour } from "@/features/tour/tour-provider";
+import { UpdatePanel } from "@/features/update/update-panel";
 import { api } from "@/lib/api";
 import { ActivityLog } from "./activity-log";
 
@@ -59,6 +60,8 @@ export function AboutScreen() {
           ))}
         </ul>
       </section>
+
+      <UpdatePanel />
 
       <ActivityLog />
 

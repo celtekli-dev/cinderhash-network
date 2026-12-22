@@ -1,5 +1,5 @@
 import type { DomainProblem } from "@shared/app-domains";
-import type { EngineErrorCode, LogCode, SystemWideErrorCode } from "@shared/ipc";
+import type { EngineErrorCode, LogCode, SystemWideErrorCode, UpdateErrorCode } from "@shared/ipc";
 
 /**
  * Turkish UI copy (default language). The shape of this object is the
@@ -31,7 +31,7 @@ export const tr = {
       home: "Bağlan, bağlantıyı kes ve ne olup bittiğini gör.",
       diagnostics: "Hangi sitelerin açıldığını dene.",
       settings: "Uygulamanın nasıl çalışacağını seç.",
-      about: "Gizlilik sözü, sürüm bilgisi ve etkinlik kaydı.",
+      about: "Gizlilik sözü, sürüm, güncellemeler ve etkinlik kaydı.",
     },
     shortcut: (keys: string) => `Kısayol: ${keys}`,
   },
@@ -74,6 +74,8 @@ export const tr = {
       "Uygulamanın bilgisayarının içinde dinlediği kapı numarası. Senin bir şey yapman gerekmez; bir sorunu anlatırken işe yarar.",
     activeConnectionsHint:
       "Şu anda uygulamanın üzerinden geçen bağlantı sayısı. Açık sekme ve program arttıkça yükselir.",
+    updateReady: (version: string) => `Güncelleme hazır (sürüm ${version}). Kurmak için yeniden başlat.`,
+    updateAvailable: (version: string) => `Yeni sürüm çıktı: ${version}.`,
   },
 
   profile: {
@@ -181,6 +183,9 @@ export const tr = {
       "Uygulama Windows ile başladığında tepside beklemek yerine penceresi açılır. Windows ile başlat açık olmalı.",
     minimizeToTray: "Kapatınca tepsiye gizle",
     minimizeToTrayHint: "Pencereyi kapattığında uygulama saatin yanında çalışmaya devam eder.",
+    autoUpdate: "Otomatik güncelle",
+    autoUpdateHint:
+      "Açılıştan biraz sonra ve birkaç saatte bir yeni sürüm var mı diye bakar; kurulu sürüm onu arka planda indirir, yeniden başlatınca ya da kapatınca kurar. Bunun için yalnızca GitHub'a (github.com ve GitHub'ın dosya sunucusu) bağlanır ve yalnızca yeni sürümü sorup indirir; senin hakkında hiçbir bilgi gönderilmez. Taşınabilir sürüm kendini değiştiremez, yalnızca haber verir. Kapalıyken yalnızca Hakkında'daki \"Şimdi denetle\"ye basınca bakar.",
     sound: "Sesler",
     soundHint: "Bağlanırken ve bağlantı değişince kısa sesler çalar.",
     volume: "Ses düzeyi",
@@ -289,6 +294,7 @@ export const tr = {
     privacy: [
       "Hesap yok, telemetri yok. Hiçbir şey toplanmaz, hiçbir yere gönderilmez.",
       "Trafiğin doğrudan bilgisayarından sitelere gider. Arada Cinderhash sunucusu yok.",
+      "Güncelleme denetimi yalnızca GitHub'a bağlanır, yalnızca yeni sürümü sorup indirmek için; senin hakkında hiçbir bilgi gönderilmez. Ayarlar'dan kapatabilirsin.",
       "Site adları yalnızca seçtiğin DNS sağlayıcısına şifreli olarak sorulur.",
       "Sistem geneli mod açıkken yalnızca listedeki adresler bu uygulamaya sorulur ve seçtiğin DNS sağlayıcısına şifreli gider. Diğer uygulamaların DNS sorgularına dokunulmaz. Sorulan adresler hiçbir yere yazılmaz.",
       "Bağlıyken Discord'un güncelleme denetimi bu bilgisayardaki küçük bir aktarıcıdan geçer; aktarıcı yalnızca Discord'un güncelleme sunucularına bağlanır.",
@@ -304,6 +310,34 @@ export const tr = {
     replayTour: "Tanıtımı tekrar izle",
     builtBy: "Built by Cinderhash",
     builtByLabel: "Cinderhash GitHub sayfasını tarayıcıda aç",
+    updates: {
+      heading: "Güncellemeler",
+      hint: "Uygulamanın yeni sürümleri GitHub'daki sürüm sayfasından gelir. İndirilen dosyanın SHA-512 özeti kurulmadan önce doğrulanır; tutmazsa kurulmaz.",
+      idle: "Henüz denetlenmedi.",
+      checking: "Denetleniyor…",
+      upToDate: "Güncelsin, en son sürümü kullanıyorsun.",
+      available: (version: string) => `Sürüm ${version} çıktı.`,
+      availablePortable: (version: string) =>
+        `Sürüm ${version} çıktı. Taşınabilir sürüm kendini güncelleyemez; yeni .exe'yi indirme sayfasından al.`,
+      downloading: (version: string, percent: string) => `Sürüm ${version} indiriliyor… %${percent}`,
+      ready: (version: string) => `Güncelleme hazır: sürüm ${version}. Yeniden başlatınca kurulur.`,
+      devNote: "Geliştirme sürümünde güncelleme denetlenmez.",
+      lastChecked: (time: string) => `Son denetim ${time}`,
+      checkNow: "Şimdi denetle",
+      checkNowHint:
+        "GitHub'da daha yeni bir sürüm var mı diye hemen bakar (Otomatik güncelle kapalıyken de çalışır). Kurulu sürüm bulduğunu arka planda indirir.",
+      restart: "Yeniden başlat ve kur",
+      restartHint:
+        "Bağlantıyı keser; ağ ayarlarını ve Discord'un ayarını uygulamadan çıkarken olduğu gibi geri alır, sonra güncellemeyi kurar ve yeni sürümü açar.",
+      openRelease: "İndirme sayfasını aç",
+      openReleaseHint: "GitHub'daki sürüm sayfasını tarayıcıda açar. Oradan yeni Portable .exe dosyasını indir.",
+      errors: {
+        CHECK_FAILED: "Güncelleme denetlenemedi. İnternet bağlantını kontrol edip sonra tekrar dene.",
+        DOWNLOAD_FAILED:
+          "Güncelleme indirilemedi ya da doğrulanamadı, bu yüzden kurulmadı. Sonraki denetimde yeniden denenir.",
+        INSTALL_FAILED: "Güncelleme kurulamadı. Uygulamayı yeniden açıp tekrar dene.",
+      } satisfies Record<UpdateErrorCode, string>,
+    },
   },
 
   levels: {
@@ -444,6 +478,14 @@ export const tr = {
       detail === "passthrough"
         ? "Bir site hiçbir atlatma yöntemini kabul etmedi; bağlantıları birkaç dakika değiştirilmeden gidiyor"
         : `Bir site etkin profili kabul etmedi; bağlantıları bir süre ${detail} profiliyle gidiyor`,
+    APP_UPDATE_AVAILABLE: (detail: string) => `Yeni sürüm bulundu: ${detail}`,
+    APP_UPDATE_READY: (detail: string) => `Güncelleme indirildi ve doğrulandı: ${detail}`,
+    APP_UPDATE_FAILED: (detail: string): string =>
+      detail === "CHECK_FAILED"
+        ? "Güncelleme denetlenemedi"
+        : detail === "DOWNLOAD_FAILED"
+          ? "Güncelleme indirilemedi ya da doğrulanamadı"
+          : "Güncelleme kurulamadı",
   } satisfies Record<LogCode, (detail: string) => string>,
 
   units: {

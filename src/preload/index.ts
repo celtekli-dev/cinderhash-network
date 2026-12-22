@@ -8,6 +8,7 @@ import {
   type EngineStatus,
   type LogEntry,
   type Settings,
+  type UpdateStatus,
 } from "@shared/ipc";
 
 function subscribe(channel: string, deliver: (payload: unknown) => void): () => void {
@@ -36,12 +37,16 @@ const api: CinderhashApi = {
   uninstall: () => ipcRenderer.invoke(IPC.uninstall) as Promise<ActionResult>,
   getAppInfo: () => ipcRenderer.invoke(IPC.getAppInfo) as Promise<AppInfo>,
   getLogs: () => ipcRenderer.invoke(IPC.getLogs) as Promise<LogEntry[]>,
+  getUpdateStatus: () => ipcRenderer.invoke(IPC.getUpdateStatus) as Promise<UpdateStatus>,
+  checkForUpdates: () => ipcRenderer.invoke(IPC.checkForUpdates) as Promise<ActionResult>,
+  installUpdate: () => ipcRenderer.invoke(IPC.installUpdate) as Promise<ActionResult>,
   minimizeWindow: () => ipcRenderer.send(IPC.minimizeWindow),
   closeWindow: () => ipcRenderer.send(IPC.closeWindow),
   openExternal: (url) => ipcRenderer.send(IPC.openExternal, url),
   // Payloads come from our own main process (see ipc-handlers.ts), so the shapes are trusted.
   onStatus: (listener) => subscribe(IPC.statusEvent, (payload) => listener(payload as EngineStatus)),
   onLog: (listener) => subscribe(IPC.logEvent, (payload) => listener(payload as LogEntry)),
+  onUpdateStatus: (listener) => subscribe(IPC.updateEvent, (payload) => listener(payload as UpdateStatus)),
 };
 
 contextBridge.exposeInMainWorld("cinderhash", api);

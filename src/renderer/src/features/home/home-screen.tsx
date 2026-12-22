@@ -2,6 +2,7 @@ import { useId } from "react";
 import { useI18n } from "@/content/i18n";
 import { describeError } from "@/content/describe";
 import { useEngine, type ViewState } from "@/features/engine/engine-provider";
+import { UpdateNotice } from "@/features/update/update-notice";
 import { cx } from "@/lib/cx";
 import { ConnectionPanel } from "./connection-panel";
 import { DiscordAction } from "./discord-action";
@@ -66,6 +67,7 @@ export function HomeScreen() {
         </div>
       </div>
 
+      <UpdateNotice />
       <ConnectionPanel />
       <ProfilePicker />
       <DiscordAction />

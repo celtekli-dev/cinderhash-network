@@ -6,6 +6,7 @@ import { LogsProvider } from "@/features/logs/logs-provider";
 import { SettingsProvider } from "@/features/settings/settings-provider";
 import { AppShell } from "@/features/shell/app-shell";
 import { SoundBridge } from "@/features/sound/sound-bridge";
+import { UpdateProvider } from "@/features/update/update-provider";
 
 export function App() {
   return (
@@ -16,8 +17,10 @@ export function App() {
           <LogsProvider>
             <EngineProvider>
               <DiagnosticsProvider>
-                <SoundBridge />
-                <AppShell />
+                <UpdateProvider>
+                  <SoundBridge />
+                  <AppShell />
+                </UpdateProvider>
               </DiagnosticsProvider>
             </EngineProvider>
           </LogsProvider>

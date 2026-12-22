@@ -70,3 +70,18 @@ describe("settings: restarting a stuck Discord", () => {
     expect(settingsPatchSchema.safeParse({ restartStuckDiscord: 0 }).success).toBe(false);
   });
 });
+
+describe("settings: automatic updates", () => {
+  it("is on by default, also for settings files from before the option", () => {
+    const { autoUpdate: _omit, ...old } = DEFAULT_SETTINGS;
+    expect(DEFAULT_SETTINGS.autoUpdate).toBe(true);
+    expect(parseStoredSettings(old).autoUpdate).toBe(true);
+    expect(parseStoredSettings({ ...DEFAULT_SETTINGS, autoUpdate: false }).autoUpdate).toBe(false);
+    expect(parseStoredSettings({ ...DEFAULT_SETTINGS, autoUpdate: "no" }).autoUpdate).toBe(true);
+  });
+
+  it("accepts only a boolean from the renderer", () => {
+    expect(settingsPatchSchema.safeParse({ autoUpdate: false }).success).toBe(true);
+    expect(settingsPatchSchema.safeParse({ autoUpdate: 0 }).success).toBe(false);
+  });
+});

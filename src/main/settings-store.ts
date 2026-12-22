@@ -52,6 +52,7 @@ export const settingsSchema = z.object({
   openWindowAtStartup: z.boolean(),
   restartStuckDiscord: z.boolean(),
   minimizeToTray: z.boolean(),
+  autoUpdate: z.boolean(),
   soundEnabled: z.boolean(),
   soundVolume: z.number().min(0).max(1),
   language: languageSchema,
@@ -72,6 +73,8 @@ const lenientSettingsSchema = z.object({
   openWindowAtStartup: z.boolean().catch(DEFAULT_SETTINGS.openWindowAtStartup),
   restartStuckDiscord: z.boolean().catch(DEFAULT_SETTINGS.restartStuckDiscord),
   minimizeToTray: z.boolean().catch(DEFAULT_SETTINGS.minimizeToTray),
+  // Settings files from before automatic updates have no such key: undefined falls back to the default (on).
+  autoUpdate: z.boolean().catch(DEFAULT_SETTINGS.autoUpdate),
   soundEnabled: z.boolean().catch(DEFAULT_SETTINGS.soundEnabled),
   soundVolume: z.number().min(0).max(1).catch(DEFAULT_SETTINGS.soundVolume),
   language: languageSchema.catch(DEFAULT_SETTINGS.language),

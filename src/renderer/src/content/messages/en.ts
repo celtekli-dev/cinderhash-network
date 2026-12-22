@@ -27,7 +27,7 @@ export const en: Messages = {
       home: "Connect, disconnect and see what's happening.",
       diagnostics: "Check which sites open.",
       settings: "Choose how the app behaves.",
-      about: "Privacy promise, version and activity log.",
+      about: "Privacy promise, version, updates and activity log.",
     },
     shortcut: (keys: string) => `Shortcut: ${keys}`,
   },
@@ -72,6 +72,8 @@ export const en: Messages = {
       "The door number the app listens on inside your computer. Nothing to do here; it helps when you describe a problem.",
     activeConnectionsHint:
       "How many connections are going through the app right now. It goes up with more open tabs and programs.",
+    updateReady: (version: string) => `Update ready (version ${version}). Restart to install it.`,
+    updateAvailable: (version: string) => `A new version is out: ${version}.`,
   },
 
   profile: {
@@ -180,6 +182,9 @@ export const en: Messages = {
       "When the app starts with Windows, its window opens instead of waiting in the tray. Needs Start with Windows.",
     minimizeToTray: "Hide to tray on close",
     minimizeToTrayHint: "Closing the window keeps the app running next to the clock.",
+    autoUpdate: "Update automatically",
+    autoUpdateHint:
+      "Looks for a new version shortly after start and every few hours; the installed version downloads it in the background and installs it when you restart or close the app. For this it contacts GitHub only (github.com and GitHub's file server), only to look for and download the new version; nothing about you is sent. The portable version can't replace itself, so it only tells you. When off, it only looks when you press \"Check now\" in About.",
     sound: "Sounds",
     soundHint: "Plays short sounds while connecting and when the connection changes.",
     volume: "Volume",
@@ -288,6 +293,7 @@ export const en: Messages = {
     privacy: [
       "No accounts, no telemetry. Nothing is collected or sent anywhere.",
       "Your traffic goes straight from your computer to the sites. There is no Cinderhash server in between.",
+      "The update check contacts GitHub only, only to look for and download a new version; nothing about you is sent. You can turn it off in Settings.",
       "Site names are only looked up, encrypted, with the DNS provider you chose.",
       "While system-wide mode is on, only the listed addresses are looked up through this app, encrypted, at the DNS provider you chose. Other apps' DNS lookups are not touched. The names looked up are never written down.",
       "While connected, Discord's update check goes through a small relay on this computer; it only connects to Discord's update servers.",
@@ -303,6 +309,34 @@ export const en: Messages = {
     replayTour: "Replay the tour",
     builtBy: "Built by Cinderhash",
     builtByLabel: "Open the Cinderhash GitHub page in your browser",
+    updates: {
+      heading: "Updates",
+      hint: "New versions of the app come from its release page on GitHub. The SHA-512 checksum of the downloaded file is checked before it is installed; if it doesn't match, nothing is installed.",
+      idle: "Not checked yet.",
+      checking: "Checking…",
+      upToDate: "You're up to date.",
+      available: (version: string) => `Version ${version} is out.`,
+      availablePortable: (version: string) =>
+        `Version ${version} is out. The portable version can't update itself; get the new .exe from the download page.`,
+      downloading: (version: string, percent: string) => `Downloading version ${version}… ${percent}%`,
+      ready: (version: string) => `Update ready: version ${version}. It installs when you restart.`,
+      devNote: "Development builds don't check for updates.",
+      lastChecked: (time: string) => `Last checked ${time}`,
+      checkNow: "Check now",
+      checkNowHint:
+        "Looks on GitHub for a newer version right away (also works with Update automatically off). The installed version downloads what it finds in the background.",
+      restart: "Restart and install",
+      restartHint:
+        "Disconnects, puts your network settings and Discord's setting back exactly as when you quit the app, then installs the update and opens the new version.",
+      openRelease: "Open the download page",
+      openReleaseHint: "Opens the release page on GitHub in your browser. Download the new Portable .exe there.",
+      errors: {
+        CHECK_FAILED: "Couldn't check for updates. Check your internet connection and try again later.",
+        DOWNLOAD_FAILED:
+          "The update couldn't be downloaded or verified, so nothing was installed. The next check tries again.",
+        INSTALL_FAILED: "The update couldn't be installed. Open the app again and retry.",
+      },
+    },
   },
 
   levels: {
@@ -442,6 +476,14 @@ export const en: Messages = {
       detail === "passthrough"
         ? "A site refused every bypass method; its connections go out unmodified for a few minutes"
         : `A site refused the active profile; its connections use ${detail} for a while`,
+    APP_UPDATE_AVAILABLE: (detail: string) => `New version found: ${detail}`,
+    APP_UPDATE_READY: (detail: string) => `Update downloaded and verified: ${detail}`,
+    APP_UPDATE_FAILED: (detail: string) =>
+      detail === "CHECK_FAILED"
+        ? "Couldn't check for updates"
+        : detail === "DOWNLOAD_FAILED"
+          ? "Update couldn't be downloaded or verified"
+          : "Update couldn't be installed",
   },
 
   units: {

@@ -4,7 +4,8 @@ A one-click, driverless connection helper for Windows. It opens sites that are
 blocked by DNS tampering and SNI-based deep packet inspection, without a VPN
 server in the middle: your traffic still goes straight from your PC to the site.
 
-> No accounts. No telemetry. Nothing is stored except your local settings.
+> No accounts. No telemetry. Nothing is stored except your local settings. The only
+> other server it talks to on its own is GitHub, to look for and download new versions.
 
 ## Download
 
@@ -18,6 +19,28 @@ Requires 64-bit Windows 10 (1903+) or Windows 11. Nothing else needs to be insta
 
 The builds are not code-signed yet, so Windows SmartScreen shows a warning on first
 run (More info → Run anyway). Verify the file against `SHA256SUMS.txt` in the release.
+
+## Automatic updates
+
+From version 1.1.0 on, the app keeps itself up to date from this repository's
+[Releases](https://github.com/celtekli-dev/cinderhash-network/releases):
+
+- **Installed (Setup) build:** about 20 seconds after start, and then every four hours,
+  it asks GitHub whether a newer release exists. A new version is downloaded in the
+  background and its SHA-512 checksum (from the release's `latest.yml`) is checked before
+  it can run. "Update ready" then appears on the home screen and in About with a
+  **Restart and install** button. Restarting first disconnects and puts your network
+  settings and Discord's setting back exactly as quitting does. If you just quit, the
+  update installs then.
+- **Portable build:** it cannot replace itself, so it only checks and shows
+  "New version" with a button that opens the release page.
+- **Off switch:** Settings → _Update automatically_. When it is off the app never
+  contacts GitHub by itself; About → _Check now_ still works.
+
+Privacy: the update check talks to GitHub only (`github.com` and GitHub's download server
+`*.githubusercontent.com`), and only to read the list of releases and download the new
+version. Nothing about you is sent: electron-updater's per-install rollout ID is replaced
+by a constant and never created. Version 1.0.0 has no updater, so install 1.1.0 once by hand.
 
 ## How it works
 
@@ -74,6 +97,8 @@ without touching your adapters' DNS settings:
 ## Features
 
 - Connect / disconnect with one button or from the tray
+- Automatic updates from GitHub Releases (installed build; the portable build only
+  tells you), with an off switch
 - Start with Windows and auto-connect (both off by default)
 - Diagnostics screen: what is blocked directly and what opens through the app
 - First-run tour (replayable) and an explanation on every control
@@ -130,6 +155,11 @@ pnpm dist       # build installer + portable exe into dist/
 
 No environment variables are required.
 
+Releasing: `pnpm dist` also writes `latest.yml` and the installer's `.blockmap` next to
+the two exe files. A release (tag `v<version>`) needs the Setup exe, its `.blockmap` and
+`latest.yml` for automatic updates, plus the Portable exe and `SHA256SUMS.txt`. Builds
+never upload anything unless electron-builder is run with `--publish`.
+
 ## Legal
 
 This tool only changes how your own computer connects to the internet. You are
@@ -146,7 +176,8 @@ Windows için tek tıkla çalışan, sürücü kurmayan bir bağlantı yardımc�
 engeli ve SNI tabanlı derin paket incelemesi (DPI) ile kapatılmış siteleri açar.
 Arada bir VPN sunucusu yoktur: trafiğiniz bilgisayarınızdan doğrudan siteye gider.
 
-> Hesap yok. Takip yok. Yerel ayarlarınız dışında hiçbir şey saklanmaz.
+> Hesap yok. Takip yok. Yerel ayarlarınız dışında hiçbir şey saklanmaz. Uygulamanın
+> kendiliğinden konuştuğu tek başka sunucu GitHub'dır: yeni sürüme bakmak ve onu indirmek için.
 
 ## İndir
 
@@ -160,6 +191,29 @@ En güncel **Setup** (kurulum) veya **Portable** (taşınabilir) sürümü
 
 Dosyalar henüz imzalı değildir; Windows SmartScreen ilk açılışta uyarı gösterir
 (Ek bilgi → Yine de çalıştır). İndirdiğiniz dosyayı sürümdeki `SHA256SUMS.txt` ile doğrulayın.
+
+## Otomatik güncelleme
+
+1.1.0 sürümünden itibaren uygulama kendini bu deponun
+[Releases](https://github.com/celtekli-dev/cinderhash-network/releases) sayfasından günceller:
+
+- **Kurulu (Setup) sürüm:** açılıştan yaklaşık 20 saniye sonra ve sonra dört saatte bir
+  GitHub'a daha yeni bir sürüm olup olmadığını sorar. Yeni sürüm arka planda indirilir ve
+  çalıştırılmadan önce SHA-512 özeti (sürümdeki `latest.yml` dosyasından) doğrulanır. Ardından
+  ana ekranda ve Hakkında'da "Güncelleme hazır" yazısı ve **Yeniden başlat ve kur** düğmesi
+  çıkar. Yeniden başlatmak önce bağlantıyı keser; ağ ayarlarınızı ve Discord'un ayarını
+  uygulamadan çıkarken olduğu gibi geri alır. Uygulamayı doğrudan kapatırsanız güncelleme o
+  zaman kurulur.
+- **Taşınabilir (Portable) sürüm:** kendini değiştiremez; yalnızca denetler ve "Yeni sürüm"
+  yazısıyla sürüm sayfasını açan bir düğme gösterir.
+- **Kapatmak için:** Ayarlar → _Otomatik güncelle_. Kapalıyken uygulama GitHub'a kendiliğinden
+  hiç bağlanmaz; Hakkında → _Şimdi denetle_ yine çalışır.
+
+Gizlilik: güncelleme denetimi yalnızca GitHub'la (`github.com` ve GitHub'ın dosya sunucusu
+`*.githubusercontent.com`) konuşur; yalnızca sürüm listesini okumak ve yeni sürümü indirmek
+için. Sizinle ilgili hiçbir şey gönderilmez: electron-updater'ın kuruluma özel dağıtım kimliği
+sabit bir değerle değiştirilir ve hiç oluşturulmaz. 1.0.0 sürümünde güncelleyici yoktur; 1.1.0'ı
+bir kez elle kurun.
 
 ## Nasıl çalışır
 
@@ -205,6 +259,8 @@ Dosyalar henüz imzalı değildir; Windows SmartScreen ilk açılışta uyarı g
 ## Özellikler
 
 - Tek düğmeyle veya tepsi simgesinden bağlan / bağlantıyı kes
+- GitHub Releases'tan otomatik güncelleme (kurulu sürüm; taşınabilir sürüm yalnızca haber
+  verir), kapatılabilir
 - Windows ile başlatma ve otomatik bağlanma (varsayılan kapalı)
 - Test ekranı: neyin engelli olduğunu ve uygulamayla neyin açıldığını gösterir
 - İlk açılışta tanıtım turu (sonradan tekrar izlenebilir) ve her düğmede açıklama
