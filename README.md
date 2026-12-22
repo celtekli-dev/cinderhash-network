@@ -7,6 +7,16 @@ server in the middle: your traffic still goes straight from your PC to the site.
 > No accounts. No telemetry. Nothing is stored except your local settings. The only
 > other server it talks to on its own is GitHub, to look for and download new versions.
 
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home-disconnected.png" width="160" alt="Home screen, not connected: the connect button in the middle and the profile picker below"><br><sub>Not connected</sub></td>
+    <td align="center"><img src="docs/screenshots/home-connected.png" width="160" alt="Home screen, connected: green ring, session timer, upload and download speed"><br><sub>Connected</sub></td>
+    <td align="center"><img src="docs/screenshots/settings-system-wide.png" width="160" alt="Settings, system-wide mode on with the Discord and Roblox presets"><br><sub>System-wide mode</sub></td>
+    <td align="center"><img src="docs/screenshots/tour.png" width="160" alt="First-run tour explaining the connect button"><br><sub>First-run tour</sub></td>
+    <td align="center"><img src="docs/screenshots/about.png" width="160" alt="About: update status with Check now, Discord contact with a copy button, activity log"><br><sub>Updates &amp; contact</sub></td>
+  </tr>
+</table>
+
 ## Download
 
 Get the latest **Setup** (installer) or **Portable** build from the
@@ -194,6 +204,18 @@ Arada bir VPN sunucusu yoktur: trafiğiniz bilgisayarınızdan doğrudan siteye 
 
 > Hesap yok. Takip yok. Yerel ayarlarınız dışında hiçbir şey saklanmaz. Uygulamanın
 > kendiliğinden konuştuğu tek başka sunucu GitHub'dır: yeni sürüme bakmak ve onu indirmek için.
+
+Ekran görüntüleri İngilizce arayüzdendir; uygulama Türkçe de kullanılabilir.
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/screenshots/home-disconnected.png" width="160" alt="Ana ekran, bağlı değil: ortada bağlan düğmesi, altında profil seçimi"><br><sub>Bağlı değil</sub></td>
+    <td align="center"><img src="docs/screenshots/home-connected.png" width="160" alt="Ana ekran, bağlı: yeşil halka, oturum süresi, gönderme ve alma hızı"><br><sub>Bağlı</sub></td>
+    <td align="center"><img src="docs/screenshots/settings-system-wide.png" width="160" alt="Ayarlar, sistem geneli mod açık; Discord ve Roblox hazır listeleri"><br><sub>Sistem geneli mod</sub></td>
+    <td align="center"><img src="docs/screenshots/tour.png" width="160" alt="Bağlan düğmesini anlatan ilk açılış turu"><br><sub>Tanıtım turu</sub></td>
+    <td align="center"><img src="docs/screenshots/about.png" width="160" alt="Hakkında: güncelleme durumu ve Şimdi denetle, kopyalama düğmeli Discord iletişimi, etkinlik kaydı"><br><sub>Güncellemeler ve iletişim</sub></td>
+  </tr>
+</table>
 
 ## İndir
 
