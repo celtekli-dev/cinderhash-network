@@ -1,7 +1,7 @@
 {
   "name": "cinderhash-network",
   "productName": "Cinderhash Network",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Driverless DPI-bypass and encrypted DNS client for Windows. No telemetry, no data collection.",
   "author": "Cinderhash",
   "license": "MIT",
