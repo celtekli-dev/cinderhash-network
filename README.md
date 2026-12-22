@@ -156,6 +156,34 @@ without touching your adapters' DNS settings:
 - Blocking methods differ between ISPs; no method is guaranteed everywhere.
 - Binaries are unsigned, so Windows SmartScreen shows a warning on first run.
 
+## Troubleshooting
+
+- **It doesn't seem to start with Windows.** Windows can hold startup apps back for a
+  minute or two after you sign in (longer on a busy PC or right after Windows updates).
+  A start with Windows opens no window: look for the icon next to the clock (maybe
+  behind the ^ arrow). When the automatic connect has finished, a tray notice says
+  whether you are connected; with _Connect on launch_ off it says so right away. To see
+  the window instead, turn on Settings → _Open the window at startup_.
+- **Desktop Discord hangs on its update screen after you sign in.** Discord reads its
+  update route only when it opens, and at sign-in it often starts before the app has set
+  that route up. With system-wide mode on, the app watches for up to a minute after
+  connecting; if Discord started before then and is stuck in its updater, it is
+  restarted once, in the background, without taking the focus. A Discord that got past
+  its updater is never touched. The switch is Settings → System-wide mode →
+  _Restart Discord if its update screen hangs_; _Restart Discord_ on the home screen
+  still works any time.
+- **One site won't load while connected (the connection is reset).** Some servers drop
+  the connection when the first TLS packet arrives split into several records. The app
+  notices that and retries that site with gentler methods (a plain TCP split, and as a
+  last resort the unmodified packet) and remembers what worked for that site for a
+  while; reloading the page once is usually enough. The activity log shows "A site
+  refused the active profile…" (never the site's name). Discord, Roblox and your own
+  domains always stay split. If the site still fails, try another profile.
+- **"Couldn't check for updates."** The check needs `github.com`. It runs again every
+  four hours, or use About → _Check now_. If the installed build cannot download or
+  verify an update, the home screen offers the release page so you can run the new Setup
+  by hand.
+
 ## Stack
 
 Electron · TypeScript (strict) · React · Tailwind CSS v4 · Motion · Vitest · electron-builder
@@ -330,6 +358,34 @@ kapatın. Ayrıntılar: [SECURITY.md](SECURITY.md).
 - Ses/UDP trafiği proxy'den geçmez.
 - Engelleme yöntemi operatöre göre değişir; hiçbir yöntem her yerde garanti değildir.
 - Dosyalar imzasızdır; Windows SmartScreen ilk açılışta uyarı gösterir.
+
+## Sorun giderme
+
+- **Windows ile başlamıyor gibi görünüyor.** Windows, girişten sonra başlangıç
+  uygulamalarını bir iki dakika geciktirebilir (yoğun bir bilgisayarda ya da Windows
+  güncellemesinden hemen sonra daha uzun). Windows ile başlayınca pencere açılmaz: saatin
+  yanındaki simgeye bakın (^ okunun altında olabilir). Otomatik bağlanma bitince tepsiden
+  bağlanıp bağlanmadığınızı söyleyen bir bildirim gelir; _Açılınca otomatik bağlan_
+  kapalıysa bunu hemen söyler. Pencereyi görmek isterseniz Ayarlar → _Açılışta pencereyi
+  göster_ ayarını açın.
+- **Masaüstü Discord girişten sonra güncelleme ekranında takılıyor.** Discord güncelleme
+  yolunu yalnızca açılırken okur; girişte çoğu zaman uygulama bu yolu kurmadan önce
+  başlar. Sistem geneli mod açıkken uygulama bağlandıktan sonra bir dakikaya kadar bakar;
+  Discord bundan önce başlamış ve güncelleyicide takılmışsa onu arka planda, öne
+  getirmeden bir kez yeniden başlatır. Güncelleyiciyi geçmiş bir Discord'a hiç dokunulmaz.
+  Ayarı Ayarlar → Sistem geneli mod → _Güncelleme ekranında takılan Discord'u yeniden
+  başlat_ altındadır; ana ekrandaki _Discord'u yeniden başlat_ her zaman çalışır.
+- **Bağlıyken tek bir site açılmıyor (bağlantı sıfırlanıyor).** Bazı sunucular ilk TLS
+  paketi birkaç parçaya bölünmüş gelince bağlantıyı keser. Uygulama bunu fark eder, o siteyi
+  daha yumuşak yöntemlerle (düz TCP bölme, son çare olarak değiştirilmemiş paket) yeniden
+  dener ve işe yarayanı o site için bir süre hatırlar; sayfayı bir kez yenilemek genelde
+  yeter. Etkinlik kaydında "Bir site etkin profili kabul etmedi…" yazar (sitenin adı asla
+  yazılmaz). Discord, Roblox ve kendi alan adlarınız her zaman bölünerek gider. Site yine
+  açılmazsa başka bir profil deneyin.
+- **"Güncelleme denetlenemedi."** Denetim `github.com`'a ulaşabilmelidir. Dört saatte bir
+  yeniden dener; Hakkında → _Şimdi denetle_ ile hemen deneyebilirsiniz. Kurulu sürüm bir
+  güncellemeyi indiremez ya da doğrulayamazsa ana ekran sürüm sayfasını açmayı önerir;
+  yeni Setup dosyasını elle çalıştırabilirsiniz.
 
 ## Kurulum (geliştirici)
 
